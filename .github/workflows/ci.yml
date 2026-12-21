@@ -41,5 +41,5 @@ jobs:
       - name: Type check
         run: mypy --strict src
 
-      - name: Test
-        run: pytest
+      - name: Test with coverage gate (90%)
+        run: pytest --cov

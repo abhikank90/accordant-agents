@@ -55,7 +55,7 @@ accordant --version
 ruff check .
 ruff format --check .
 mypy --strict src
-pytest
+pytest --cov
 ```
 
 All four must pass before a change is merged. See [CONTRIBUTING.md](CONTRIBUTING.md).
