@@ -14,6 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `targeted` / `full_rerun` / `broadcast` modes and an escape hatch to full re-run,
   `LifecycleTracker` (new, persisting, resolved, reopened) with a convergence summary,
   and `RunResult`. An event hook marks where the event bus will attach.
+- Model layer: `ModelClient` protocol (async `complete`, returns text and token usage),
+  `ModelRegistry` (agent `model` names resolve through it; unknown names raise
+  `UnknownModelError`), `CostTracker` with a user-supplied `PriceTable` (empty by default,
+  so unpriced calls are counted rather than costed at zero), and per-agent and per-model
+  summaries.
+- Adapters, each imported lazily behind its own extra: `AnthropicClient` (`anthropic`),
+  `OpenAIClient` with `base_url` for OpenAI-compatible servers (`openai`), and
+  `LangChainClient` for any LangChain chat model (`langchain`). Clients are built with
+  the caller's own keys; the package ships none.
 
 - Repository scaffold: packaging metadata (hatchling, MIT), `src/accordant_agents`
   package with `py.typed`, the `accordant` console script with `--version`,

@@ -49,6 +49,36 @@ plus `pydantic`. Optional integrations are available as extras:
 accordant --version
 ```
 
+## Models and cost
+
+Build a client with your own key, register it, and name it from an agent:
+
+```python
+from accordant_agents import ModelRegistry
+from accordant_agents.adapters.openai_adapter import OpenAIClient
+
+registry = ModelRegistry(
+    [OpenAIClient("your-model-id", api_key="...", base_url="https://your-server.example/v1")]
+)
+client = registry.get("your-model-id")
+```
+
+Costs are computed only for models you price. The package ships an empty price table:
+
+```python
+from decimal import Decimal
+from accordant_agents import CostTracker, Price, PriceTable
+
+prices = PriceTable()
+prices.set(
+    "your-model-id", Price(input_per_million=Decimal("1.00"), output_per_million=Decimal("4.00"))
+)
+tracker = CostTracker(prices)
+tracked = tracker.track("planner", client)  # use `tracked` wherever the agent calls the model
+```
+
+Do not commit keys. Use environment variables or your own secret store.
+
 ## Development
 
 ```bash
