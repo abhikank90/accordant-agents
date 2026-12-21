@@ -3,8 +3,6 @@
 Thanks for your interest in the project. This document describes how to set up
 a development environment, what checks a change must pass, and how to submit it.
 
-Please also read [CLAUDE.md](CLAUDE.md), which records the repository's working rules.
-
 ## Setting up
 
 ```bash
