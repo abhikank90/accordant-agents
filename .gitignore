@@ -22,3 +22,6 @@ htmlcov/
 .env.*
 *.key
 *.pem
+
+# Local agent working rules (kept out of the repository)
+CLAUDE.md
