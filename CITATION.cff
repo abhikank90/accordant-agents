@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite both the software and the Voyager-TPF archive it derives from."
+type: software
+title: "accordant-agents"
+abstract: "Deterministic multi-agent coordination for Python, generalized from the coordination layer of Voyager-TPF."
+authors:
+  - family-names: Kankanala
+    given-names: Abhishek Reddy
+    orcid: "https://orcid.org/0009-0007-1951-8431"
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/abhikank90/accordant-agents"
+url: "https://github.com/abhikank90/accordant-agents"
+keywords:
+  - multi-agent systems
+  - deterministic coordination
+  - reproducibility
+  - LLM agents
+  - replay
+references:
+  - type: software
+    title: "Voyager-TPF: Typed conflict detection, targeted peer feedback, and reproducible replay for multi-agent LLM systems"
+    authors:
+      - family-names: Kankanala
+        given-names: Abhishek Reddy
+        orcid: "https://orcid.org/0009-0007-1951-8431"
+    doi: "10.5281/zenodo.24767090"
+    url: "https://doi.org/10.5281/zenodo.24767090"
+    repository-code: "https://github.com/abhikank90/voyager-tpf"
+    license: MIT
