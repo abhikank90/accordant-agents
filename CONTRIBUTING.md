@@ -3,8 +3,6 @@
 Thanks for your interest in the project. This document describes how to set up
 a development environment, what checks a change must pass, and how to submit it.
 
-Please also read [CLAUDE.md](CLAUDE.md), which records the repository's working rules.
-
 ## Setting up
 
 ```bash
@@ -23,8 +21,11 @@ Every change must pass these before it is committed:
 ruff check .
 ruff format --check .
 mypy --strict src
-pytest
+pytest --cov
 ```
+
+`pytest --cov` enforces a 90% branch-coverage floor on the `accordant_agents`
+package (configured in `pyproject.toml`).
 
 To auto-format, run `ruff format .`.
 
