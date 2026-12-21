@@ -14,22 +14,22 @@ from accordant_agents.coordinator import Coordinator, Mode, Rule, RunResult
 from accordant_agents.errors import CoordinationError, OwnershipError, RuleError
 from tests.fakes import FakeAgent, gap_rule, location_rule, take_when_messaged
 
-LOCATION_STATE: dict[str, Any] = {"hotel_location": "Harbour", "activity_location": "Old Town"}
+LOCATION_STATE: dict[str, Any] = {"location_a": "north", "location_b": "south"}
 
 
-def _hotel() -> FakeAgent:
+def _owner_a() -> FakeAgent:
     return FakeAgent(
-        "hotel",
+        "agent_a",
         owns=["location"],
-        respond=take_when_messaged("hotel_location", lambda s: s["activity_location"]),
+        respond=take_when_messaged("location_a", lambda s: s["location_b"]),
     )
 
 
-def _flight() -> FakeAgent:
+def _owner_b() -> FakeAgent:
     return FakeAgent(
-        "flight",
+        "agent_b",
         owns=["timing"],
-        respond=take_when_messaged("gap_minutes", lambda s: 30),
+        respond=take_when_messaged("gap", lambda s: 30),
     )
 
 
@@ -58,8 +58,8 @@ def _flag_agent(index: int) -> FakeAgent:
 
 
 def test_valid_registration_resolves_owner() -> None:
-    coordinator = Coordinator([_hotel(), _flight()], {"location": [location_rule]})
-    assert coordinator.owner_of("location") == "hotel"
+    coordinator = Coordinator([_owner_a(), _owner_b()], {"location": [location_rule]})
+    assert coordinator.owner_of("location") == "agent_a"
     assert coordinator.mode is Mode.TARGETED
 
 
@@ -111,7 +111,7 @@ def test_mode_accepts_string_values() -> None:
 
 
 def test_owner_of_unknown_type_raises() -> None:
-    coordinator = Coordinator([_hotel()], {"location": [location_rule]})
+    coordinator = Coordinator([_owner_a()], {"location": [location_rule]})
     with pytest.raises(CoordinationError, match="no rule is registered"):
         coordinator.owner_of("timing")
 
@@ -120,62 +120,62 @@ def test_owner_of_unknown_type_raises() -> None:
 
 
 def test_no_conflicts_stops_after_round_one() -> None:
-    coordinator = Coordinator([_hotel()], {"location": [location_rule]})
-    result = _run(coordinator, {"hotel_location": "Old Town", "activity_location": "Old Town"})
+    coordinator = Coordinator([_owner_a()], {"location": [location_rule]})
+    result = _run(coordinator, {"location_a": "south", "location_b": "south"})
     assert result.rounds == 1
-    assert result.reruns_per_round == (("hotel",),)
+    assert result.reruns_per_round == (("agent_a",),)
     assert result.conflicts_per_round == ((),)
     assert result.lifecycle.converged is True
     assert result.lifecycle.converged_round == 1
 
 
 def test_targeted_run_resolves_conflict_in_round_two() -> None:
-    hotel = _hotel()
-    experience = FakeAgent("experience")
-    coordinator = Coordinator([hotel, experience], {"location": [location_rule]})
+    agent_a = _owner_a()
+    agent_c = FakeAgent("agent_c")
+    coordinator = Coordinator([agent_a, agent_c], {"location": [location_rule]})
     result = _run(coordinator, LOCATION_STATE)
 
     assert result.rounds == 2
-    assert result.final_state["hotel_location"] == "Old Town"
-    assert result.reruns_per_round == (("hotel", "experience"), ("hotel",))
+    assert result.final_state["location_a"] == "south"
+    assert result.reruns_per_round == (("agent_a", "agent_c"), ("agent_a",))
     assert result.lifecycle.converged is True
     assert result.lifecycle.converged_round == 2
-    assert experience.runs == 1
+    assert agent_c.runs == 1
 
 
 def test_targeted_routes_only_flagged_owners_to_their_inbox() -> None:
-    hotel = _hotel()
-    flight = _flight()
-    experience = FakeAgent("experience")
+    agent_a = _owner_a()
+    agent_b = _owner_b()
+    agent_c = FakeAgent("agent_c")
     coordinator = Coordinator(
-        [hotel, flight, experience],
+        [agent_a, agent_b, agent_c],
         {"location": [location_rule], "timing": [gap_rule]},
     )
-    state = {**LOCATION_STATE, "gap_minutes": 90}
+    state = {**LOCATION_STATE, "gap": 90}
     result = _run(coordinator, state)
 
-    assert result.reruns_per_round[1] == ("hotel", "flight")
-    assert experience.runs == 1
+    assert result.reruns_per_round[1] == ("agent_a", "agent_b")
+    assert agent_c.runs == 1
     assert result.lifecycle.converged is True
 
 
 def test_routed_message_carries_fingerprint_and_evidence() -> None:
-    hotel = _hotel()
-    coordinator = Coordinator([hotel, FakeAgent("experience")], {"location": [location_rule]})
+    agent_a = _owner_a()
+    coordinator = Coordinator([agent_a, FakeAgent("agent_c")], {"location": [location_rule]})
     _run(coordinator, LOCATION_STATE)
 
-    (message,) = hotel.inboxes[1]
+    (message,) = agent_a.inboxes[1]
     expected = Conflict(
         type="location",
-        agents=("hotel", "experience"),
-        evidence={"hotel": "Harbour", "activity": "Old Town"},
+        agents=("agent_a", "agent_c"),
+        evidence={"agent_a": "north", "partner": "south"},
     )
     assert message.from_agent == "coordinator"
-    assert message.to_agent == "hotel"
+    assert message.to_agent == "agent_a"
     assert message.message_type == "conflict"
     assert message.round == 2
     assert message.data["fingerprint"] == expected.fingerprint
-    assert message.data["evidence"] == {"hotel": "Harbour", "activity": "Old Town"}
+    assert message.data["evidence"] == {"agent_a": "north", "partner": "south"}
 
 
 def test_escape_hatch_reruns_everyone_at_default_threshold() -> None:
@@ -209,9 +209,9 @@ def test_escape_hatch_respects_custom_threshold() -> None:
 
 
 def test_max_rounds_bounds_an_unresolvable_run() -> None:
-    hotel = FakeAgent("hotel", owns=["location"])
+    agent_a = FakeAgent("agent_a", owns=["location"])
     coordinator = Coordinator(
-        [hotel, FakeAgent("experience")], {"location": [location_rule]}, max_rounds=2
+        [agent_a, FakeAgent("agent_c")], {"location": [location_rule]}, max_rounds=2
     )
     result = _run(coordinator, LOCATION_STATE)
 
@@ -223,18 +223,18 @@ def test_max_rounds_bounds_an_unresolvable_run() -> None:
 
 
 def test_single_round_budget_never_refines() -> None:
-    hotel = _hotel()
-    coordinator = Coordinator([hotel], {"location": [location_rule]}, max_rounds=1)
+    agent_a = _owner_a()
+    coordinator = Coordinator([agent_a], {"location": [location_rule]}, max_rounds=1)
     result = _run(coordinator, LOCATION_STATE)
 
     assert result.rounds == 1
-    assert hotel.runs == 1
+    assert agent_a.runs == 1
     assert result.lifecycle.converged is False
 
 
 def test_duplicate_conflicts_from_two_rules_collapse() -> None:
     coordinator = Coordinator(
-        [_hotel(), FakeAgent("experience")],
+        [_owner_a(), FakeAgent("agent_c")],
         {"location": [location_rule, location_rule]},
     )
     result = _run(coordinator, LOCATION_STATE)
@@ -274,17 +274,17 @@ def test_non_mapping_update_is_rejected() -> None:
 
 def test_rule_emitting_wrong_type_is_rejected() -> None:
     def wrong(state: Mapping[str, Any]) -> list[Conflict]:
-        return [Conflict(type="timing", agents=("hotel",))]
+        return [Conflict(type="timing", agents=("agent_a",))]
 
     with pytest.raises(RuleError, match="emitted a conflict"):
-        _run(Coordinator([_hotel()], {"location": [wrong]}), LOCATION_STATE)
+        _run(Coordinator([_owner_a()], {"location": [wrong]}), LOCATION_STATE)
 
 
 # ── Round loop: full_rerun and broadcast ──────────────────────────────────────
 
 
 def _two_conflict_agents() -> tuple[list[FakeAgent], dict[str, Sequence[Rule]]]:
-    agents = [_hotel(), _flight(), FakeAgent("experience"), FakeAgent("bystander")]
+    agents = [_owner_a(), _owner_b(), FakeAgent("agent_c"), FakeAgent("bystander")]
     rules: dict[str, Sequence[Rule]] = {"location": [location_rule], "timing": [gap_rule]}
     return agents, rules
 
@@ -293,14 +293,14 @@ def test_full_rerun_reruns_all_and_addresses_messages_to_all() -> None:
     agents, rules = _two_conflict_agents()
     result = _run(
         Coordinator(agents, rules, mode=Mode.FULL_RERUN),
-        {**LOCATION_STATE, "gap_minutes": 90},
+        {**LOCATION_STATE, "gap": 90},
     )
 
-    assert result.reruns_per_round[1] == ("hotel", "flight", "experience", "bystander")
-    hotel, flight = agents[0], agents[1]
-    assert {m.to_agent for m in hotel.inboxes[1]} == {"all"}
-    assert len(hotel.inboxes[1]) == 2
-    assert len(flight.inboxes[1]) == 2
+    assert result.reruns_per_round[1] == ("agent_a", "agent_b", "agent_c", "bystander")
+    agent_a, agent_b = agents[0], agents[1]
+    assert {m.to_agent for m in agent_a.inboxes[1]} == {"all"}
+    assert len(agent_a.inboxes[1]) == 2
+    assert len(agent_b.inboxes[1]) == 2
     assert result.lifecycle.converged is True
 
 
@@ -308,24 +308,24 @@ def test_broadcast_sends_one_prose_critique_to_everyone() -> None:
     agents, rules = _two_conflict_agents()
     result = _run(
         Coordinator(agents, rules, mode=Mode.BROADCAST),
-        {**LOCATION_STATE, "gap_minutes": 90},
+        {**LOCATION_STATE, "gap": 90},
     )
 
-    assert result.reruns_per_round[1] == ("hotel", "flight", "experience", "bystander")
+    assert result.reruns_per_round[1] == ("agent_a", "agent_b", "agent_c", "bystander")
     for agent in agents:
         (critique,) = agent.inboxes[1]
         assert critique.message_type == "critique"
         assert critique.to_agent == "all"
         assert critique.data == {}
-        assert "location involving hotel, experience" in critique.content
-        assert "timing involving flight" in critique.content
+        assert "location involving agent_a, agent_c" in critique.content
+        assert "timing involving agent_b" in critique.content
     assert result.lifecycle.converged is True
 
 
 def test_broadcast_critique_is_deterministic_across_runs() -> None:
     first_agents, rules = _two_conflict_agents()
     second_agents, _ = _two_conflict_agents()
-    state = {**LOCATION_STATE, "gap_minutes": 90}
+    state = {**LOCATION_STATE, "gap": 90}
     _run(Coordinator(first_agents, rules, mode=Mode.BROADCAST), state)
     _run(Coordinator(second_agents, rules, mode=Mode.BROADCAST), state)
     assert first_agents[0].inboxes[1][0].content == second_agents[0].inboxes[1][0].content
@@ -341,7 +341,7 @@ def test_event_hook_receives_run_lifecycle_events() -> None:
         events.append((kind, payload))
 
     coordinator = Coordinator(
-        [_hotel(), FakeAgent("experience")],
+        [_owner_a(), FakeAgent("agent_c")],
         {"location": [location_rule]},
         event_hook=hook,
     )
@@ -357,11 +357,11 @@ def test_event_hook_receives_run_lifecycle_events() -> None:
         "run_finished",
     ]
     assert events[0][1] == {"mode": "targeted", "max_rounds": 3}
-    assert events[3][1] == {"round": 2, "agents": ["hotel"]}
+    assert events[3][1] == {"round": 2, "agents": ["agent_a"]}
     assert events[-1][1] == {"rounds": 2, "converged": True}
 
 
 def test_run_without_hook_emits_nothing_and_still_runs() -> None:
-    coordinator = Coordinator([_hotel()], {"location": [location_rule]})
+    coordinator = Coordinator([_owner_a()], {"location": [location_rule]})
     result = _run(coordinator, LOCATION_STATE)
     assert result.rounds == 2

@@ -9,7 +9,7 @@ from accordant_agents.lifecycle import LifecycleTracker
 
 
 def _c(name: str, *, kind: str = "location") -> Conflict:
-    return Conflict(type=kind, agents=("hotel", "experience"), evidence={"id": name})
+    return Conflict(type=kind, agents=("agent_a", "agent_c"), evidence={"id": name})
 
 
 def _observe(tracker: LifecycleTracker, rounds: list[list[str]]) -> None:

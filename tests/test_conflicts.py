@@ -88,7 +88,7 @@ def _upper(value: Any) -> Any:
 
 
 def _conflict(evidence: dict[str, Any], **overrides: Any) -> Conflict:
-    fields: dict[str, Any] = {"type": "location", "agents": ("hotel", "experience")}
+    fields: dict[str, Any] = {"type": "location", "agents": ("agent_a", "agent_c")}
     fields.update(overrides)
     fields["evidence"] = evidence
     return Conflict(**fields)
@@ -98,13 +98,13 @@ def _conflict(evidence: dict[str, Any], **overrides: Any) -> Conflict:
 
 
 def test_conflict_defaults() -> None:
-    conflict = Conflict(type="location", agents=("hotel",))
+    conflict = Conflict(type="location", agents=("agent_a",))
     assert conflict.evidence == {}
     assert conflict.severity == "normal"
 
 
 def test_conflict_is_frozen() -> None:
-    conflict = Conflict(type="location", agents=("hotel",))
+    conflict = Conflict(type="location", agents=("agent_a",))
     with pytest.raises(ValidationError):
         conflict.type = "other"
 
@@ -128,7 +128,7 @@ def test_conflict_rejects_invalid_fields(kwargs: dict[str, Any]) -> None:
 
 
 def test_normalize_text_collapses_whitespace_and_case() -> None:
-    assert normalize_text("  Hotel\t  NEAR   Beach \n") == "hotel near beach"
+    assert normalize_text("  Station\t  NEAR   Beach \n") == "station near beach"
 
 
 def test_normalize_value_rejects_non_finite_floats() -> None:
@@ -175,8 +175,8 @@ def test_fingerprint_ignores_severity() -> None:
 
 
 def test_fingerprint_depends_on_agent_set() -> None:
-    first = _conflict({}, agents=("hotel", "experience"))
-    second = _conflict({}, agents=("hotel", "flight"))
+    first = _conflict({}, agents=("agent_a", "agent_c"))
+    second = _conflict({}, agents=("agent_a", "agent_b"))
     assert first.fingerprint != second.fingerprint
 
 
@@ -216,7 +216,7 @@ def test_fingerprint_ignores_letter_case(evidence: dict[str, Any]) -> None:
 @settings(max_examples=150, deadline=None)
 @given(
     evidence=evidence_dicts,
-    agents=st.lists(st.sampled_from(["hotel", "flight", "Experience"]), min_size=1, max_size=5),
+    agents=st.lists(st.sampled_from(["agent_a", "agent_b", "AGENT_C"]), min_size=1, max_size=5),
 )
 def test_fingerprint_ignores_agent_order_and_duplicates(
     evidence: dict[str, Any], agents: list[str]

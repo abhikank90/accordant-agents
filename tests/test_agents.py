@@ -53,7 +53,9 @@ def test_model_name_ignores_non_string_attribute() -> None:
 
 
 def test_message_is_frozen_and_validated() -> None:
-    message = Message(from_agent="coordinator", to_agent="hotel", message_type="conflict", round=2)
+    message = Message(
+        from_agent="coordinator", to_agent="agent_a", message_type="conflict", round=2
+    )
     assert message.data == {}
     assert message.content == ""
     with pytest.raises(ValidationError):

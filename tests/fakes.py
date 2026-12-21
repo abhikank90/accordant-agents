@@ -60,23 +60,23 @@ def take_when_messaged(key: str, value: Callable[[Mapping[str, Any]], Any]) -> R
 
 
 def location_rule(state: Mapping[str, Any]) -> list[Conflict]:
-    """Flags a conflict while the hotel and activity locations differ."""
-    hotel = state.get("hotel_location")
-    activity = state.get("activity_location")
-    if hotel is None or activity is None or hotel == activity:
+    """Flags a conflict while the agent_a and partner locations differ."""
+    agent_a = state.get("location_a")
+    partner = state.get("location_b")
+    if agent_a is None or partner is None or agent_a == partner:
         return []
     return [
         Conflict(
             type="location",
-            agents=("hotel", "experience"),
-            evidence={"hotel": hotel, "activity": activity},
+            agents=("agent_a", "agent_c"),
+            evidence={"agent_a": agent_a, "partner": partner},
         )
     ]
 
 
 def gap_rule(state: Mapping[str, Any]) -> list[Conflict]:
     """Flags a conflict while the gap between legs exceeds one hour."""
-    gap = state.get("gap_minutes", 0)
+    gap = state.get("gap", 0)
     if gap <= 60:
         return []
-    return [Conflict(type="timing", agents=("flight",), evidence={"gap_minutes": gap})]
+    return [Conflict(type="timing", agents=("agent_b",), evidence={"gap": gap})]
