@@ -1,0 +1,98 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "accordant-agents"
+dynamic = ["version"]
+description = "Deterministic multi-agent coordination for Python"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE.txt"]
+requires-python = ">=3.10"
+authors = [
+    { name = "Abhishek Kankanala", email = "114426604+abhikank90@users.noreply.github.com" },
+]
+keywords = ["multi-agent", "llm", "coordination", "deterministic", "reproducibility"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Typing :: Typed",
+]
+# Core dependencies: standard library plus pydantic only.
+dependencies = [
+    "pydantic>=2.6",
+]
+
+[project.optional-dependencies]
+anthropic = ["anthropic>=0.40"]
+openai = ["openai>=1.40"]
+langchain = ["langchain-core>=0.2"]
+otel = ["opentelemetry-api>=1.25"]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+    "mypy>=1.11",
+]
+
+[project.scripts]
+accordant = "accordant_agents.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/abhikank90/accordant-agents"
+Repository = "https://github.com/abhikank90/accordant-agents"
+Issues = "https://github.com/abhikank90/accordant-agents/issues"
+Changelog = "https://github.com/abhikank90/accordant-agents/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/accordant_agents/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/accordant_agents"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/tests",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/CITATION.cff",
+    "/codemeta.json",
+    "/LICENSE.txt",
+    "/pyproject.toml",
+]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "B",    # flake8-bugbear
+    "UP",   # pyupgrade
+    "SIM",  # flake8-simplify
+    "RUF",  # ruff-specific
+]
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+warn_unreachable = true
+files = ["src", "tests"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
