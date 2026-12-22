@@ -48,3 +48,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   package with `py.typed`, the `accordant` console script with `--version`,
   smoke tests, CI on Python 3.10 to 3.13, citation metadata (`CITATION.cff`,
   `codemeta.json`), and contributor documentation.
+- Examples: incident response, video production, travel and home renovation, each with
+  scenario documentation, scripted offline replies, and a `demo` entry point.
+- Command line: `accordant run examples/<name>` runs a bundled example offline by default
+  (`--live` uses a model named by `EXAMPLE_MODEL`) and prints the event trace and summary.
+- Documentation: a rewritten README with a runnable usage example and an offline
+  quickstart, guides for concepts, observability and the model map, and an API reference
+  generated from docstrings by `scripts/build_api_docs.py`.
