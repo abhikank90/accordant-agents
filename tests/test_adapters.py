@@ -15,7 +15,7 @@ from accordant_agents._optional import load_provider
 from accordant_agents.adapters.anthropic_adapter import AnthropicClient
 from accordant_agents.adapters.langchain_adapter import LangChainClient
 from accordant_agents.adapters.openai_adapter import OpenAIClient
-from accordant_agents.errors import MissingDependencyError
+from accordant_agents.errors import MissingDependencyError, ModelReplyError
 from accordant_agents.models import ChatMessage, ModelClient
 
 CONVERSATION = [
@@ -70,13 +70,14 @@ def test_load_provider_returns_module_when_present(monkeypatch: pytest.MonkeyPat
 # ── Anthropic ─────────────────────────────────────────────────────────────────
 
 
-def _anthropic_reply(text: str = "Done.") -> SimpleNamespace:
+def _anthropic_reply(text: str = "Done.", stop_reason: str = "end_turn") -> SimpleNamespace:
     return SimpleNamespace(
         content=[
             SimpleNamespace(type="thinking", thinking="..."),
             SimpleNamespace(type="text", text=text),
         ],
         usage=SimpleNamespace(input_tokens=11, output_tokens=7),
+        stop_reason=stop_reason,
     )
 
 
@@ -176,11 +177,15 @@ def test_anthropic_validates_arguments(build: Callable[[], object]) -> None:
 # ── OpenAI-compatible ─────────────────────────────────────────────────────────
 
 
-def _openai_reply(content: str | None = "Hi there", usage: Any = "default") -> SimpleNamespace:
+def _openai_reply(
+    content: str | None = "Hi there", usage: Any = "default", finish_reason: str = "stop"
+) -> SimpleNamespace:
     if usage == "default":
         usage = SimpleNamespace(prompt_tokens=5, completion_tokens=3)
     return SimpleNamespace(
-        choices=[SimpleNamespace(message=SimpleNamespace(content=content))],
+        choices=[
+            SimpleNamespace(message=SimpleNamespace(content=content), finish_reason=finish_reason)
+        ],
         usage=usage,
     )
 
@@ -203,14 +208,15 @@ def test_openai_request_passes_messages_and_options() -> None:
     assert response.usage.output_tokens == 3
 
 
-def test_openai_omits_unset_options_and_treats_null_content_as_empty() -> None:
+def test_openai_omits_unset_options_and_rejects_null_content() -> None:
     create = _Recorder(_openai_reply(content=None))
     sdk = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
-    response = _run(OpenAIClient("m", client=sdk).complete(CONVERSATION[1:2]))
+    with pytest.raises(ModelReplyError) as info:
+        _run(OpenAIClient("m", client=sdk).complete(CONVERSATION[1:2]))
 
     assert "max_tokens" not in create.kwargs
     assert "temperature" not in create.kwargs
-    assert response.text == ""
+    assert info.value.reason == "empty"
 
 
 def test_openai_without_usage_reports_zero_tokens() -> None:
@@ -262,9 +268,10 @@ def test_openai_rejects_blank_model_name() -> None:
 
 
 class _LCReply:
-    def __init__(self, content: Any, usage: Any = None) -> None:
+    def __init__(self, content: Any, usage: Any = None, metadata: Any = None) -> None:
         self.content = content
         self.usage_metadata = usage
+        self.response_metadata = metadata or {}
 
 
 class _LCModel:
@@ -328,3 +335,54 @@ def test_openai_name_is_model_identifier() -> None:
     client = OpenAIClient("open-weight-model", client=object())
     assert client.name == "open-weight-model"
     assert isinstance(client, ModelClient)
+
+
+# ── Empty and cut-off replies ─────────────────────────────────────────────────
+
+
+def test_anthropic_cut_off_reply_raises_truncated() -> None:
+    sdk = SimpleNamespace(
+        messages=SimpleNamespace(
+            create=_Recorder(_anthropic_reply("Partial", stop_reason="max_tokens"))
+        )
+    )
+    with pytest.raises(ModelReplyError) as info:
+        _run(AnthropicClient("claude-test", client=sdk).complete(CONVERSATION[1:2]))
+    assert info.value.reason == "truncated"
+    assert info.value.model == "claude-test"
+
+
+def test_anthropic_whitespace_only_reply_raises_empty() -> None:
+    sdk = SimpleNamespace(messages=SimpleNamespace(create=_Recorder(_anthropic_reply("   "))))
+    with pytest.raises(ModelReplyError) as info:
+        _run(AnthropicClient("claude-test", client=sdk).complete(CONVERSATION[1:2]))
+    assert info.value.reason == "empty"
+
+
+def test_openai_length_finish_reason_raises_even_when_text_is_present() -> None:
+    create = _Recorder(_openai_reply(content="Half a sen", finish_reason="length"))
+    sdk = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    with pytest.raises(ModelReplyError) as info:
+        _run(OpenAIClient("m", client=sdk).complete(CONVERSATION[1:2]))
+    assert info.value.reason == "truncated"
+
+
+def test_langchain_length_finish_reason_raises_truncated() -> None:
+    model = _LCModel(_LCReply("Half", None, {"finish_reason": "length"}))
+    with pytest.raises(ModelReplyError) as info:
+        _run(LangChainClient(model, name="m").complete(CONVERSATION[1:2]))
+    assert info.value.reason == "truncated"
+
+
+def test_langchain_anthropic_style_stop_reason_raises_truncated() -> None:
+    model = _LCModel(_LCReply("Half", None, {"stop_reason": "max_tokens"}))
+    with pytest.raises(ModelReplyError) as info:
+        _run(LangChainClient(model, name="m").complete(CONVERSATION[1:2]))
+    assert info.value.reason == "truncated"
+
+
+def test_langchain_empty_content_raises_empty() -> None:
+    model = _LCModel(_LCReply("", None, {"finish_reason": "stop"}))
+    with pytest.raises(ModelReplyError) as info:
+        _run(LangChainClient(model, name="m").complete(CONVERSATION[1:2]))
+    assert info.value.reason == "empty"

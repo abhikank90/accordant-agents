@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-22
+
+### Fixed
+
+- Empty and cut-off model replies raise `ModelReplyError` in all three adapters instead
+  of passing through. A reply counts as cut off when the provider reports a stop reason
+  of `length` or `max_tokens`, and as empty when it has no text. Before this, a reasoning
+  model that spent its whole token budget could return empty text, and the run still
+  reported convergence.
+
 ## [0.1.1] - 2026-12-22
 
 ### Fixed
@@ -16,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The OpenAI and LangChain adapters are tested offline against the installed SDKs
   through a local stub server, and the Anthropic request is checked against the SDK
   signature.
+
+## [0.1.0] - 2026-12-22
 
 ### Added
 

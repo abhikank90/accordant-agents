@@ -23,6 +23,26 @@ class DuplicateModelError(CoordinationError):
     """A model name was registered twice."""
 
 
+class ModelReplyError(RuntimeError):
+    """A model returned no usable text.
+
+    ``reason`` is ``"truncated"`` when the reply was cut off at the token limit, and
+    ``"empty"`` when it contained no text. ``model`` names the model that replied.
+    """
+
+    def __init__(self, model: str, reason: str) -> None:
+        self.model = model
+        self.reason = reason
+        if reason == "truncated":
+            message = (
+                f"model {model!r} stopped at the token limit before finishing its reply; "
+                "raise max_tokens"
+            )
+        else:
+            message = f"model {model!r} returned an empty reply"
+        super().__init__(message)
+
+
 class MissingDependencyError(ImportError):
     """An optional provider package is not installed.
 

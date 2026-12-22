@@ -6,13 +6,19 @@ import pytest
 from pydantic import ValidationError
 
 from accordant_agents.agents import Agent, Message
-from accordant_agents.errors import CoordinationError, DuplicateModelError, UnknownModelError
+from accordant_agents.errors import (
+    CoordinationError,
+    DuplicateModelError,
+    ModelReplyError,
+    UnknownModelError,
+)
 from accordant_agents.models import (
     ChatMessage,
     ModelClient,
     ModelRegistry,
     ModelResponse,
     TokenUsage,
+    ensure_usable_reply,
 )
 from tests.fakes import FakeAgent, FakeModel
 
@@ -113,3 +119,22 @@ def test_agent_naming_unknown_model_raises_clearly() -> None:
 def test_message_type_is_unrelated_to_chat_message() -> None:
     message = Message(from_agent="a", to_agent="b", message_type="t", round=1)
     assert not isinstance(message, ChatMessage)
+
+
+def test_usable_reply_passes_when_text_is_present_and_finished() -> None:
+    ensure_usable_reply("m", "Hello", "stop")
+    ensure_usable_reply("m", "Hello", None)
+
+
+def test_usable_reply_rejects_empty_and_whitespace_text() -> None:
+    with pytest.raises(ModelReplyError) as info:
+        ensure_usable_reply("m", "  \n", "stop")
+    assert info.value.reason == "empty"
+    assert info.value.model == "m"
+
+
+@pytest.mark.parametrize("stop_reason", ["length", "max_tokens"])
+def test_usable_reply_rejects_truncated_replies_even_with_text(stop_reason: str) -> None:
+    with pytest.raises(ModelReplyError) as info:
+        ensure_usable_reply("m", "partial", stop_reason)
+    assert info.value.reason == "truncated"

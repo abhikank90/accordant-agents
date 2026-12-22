@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from accordant_agents.models import ChatMessage, ModelResponse, TokenUsage
+from accordant_agents.models import ChatMessage, ModelResponse, TokenUsage, ensure_usable_reply
 
 
 class LangChainClient:
@@ -58,7 +58,11 @@ class LangChainClient:
             input_tokens=int(usage.get("input_tokens", 0) or 0),
             output_tokens=int(usage.get("output_tokens", 0) or 0),
         )
-        return ModelResponse(text=_text_of(raw.content), usage=tokens, model=self._name)
+        text = _text_of(raw.content)
+        meta = getattr(raw, "response_metadata", None) or {}
+        stop_reason = meta.get("finish_reason") or meta.get("stop_reason")
+        ensure_usable_reply(self._name, text, stop_reason)
+        return ModelResponse(text=text, usage=tokens, model=self._name)
 
 
 def _text_of(content: Any) -> str:

@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from accordant_agents._optional import load_provider
-from accordant_agents.models import ChatMessage, ModelResponse, TokenUsage
+from accordant_agents.models import ChatMessage, ModelResponse, TokenUsage, ensure_usable_reply
 
 DEFAULT_MAX_TOKENS = 1024
 
@@ -66,6 +66,7 @@ class AnthropicClient:
         text = "".join(
             block.text for block in raw.content if getattr(block, "type", None) == "text"
         )
+        ensure_usable_reply(self._model, text, getattr(raw, "stop_reason", None))
         usage = TokenUsage(
             input_tokens=int(raw.usage.input_tokens or 0),
             output_tokens=int(raw.usage.output_tokens or 0),
