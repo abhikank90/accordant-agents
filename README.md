@@ -165,16 +165,72 @@ a `call_id` attribute. Because every candidate in one call repeats that call's
 tokens and cost, sum model cost from the `model_call` events or deduplicate by
 `call_id`. Proposal wording is withheld unless `capture_content=True`.
 
+## Quickstart
+
+From a checkout, run the incident response example offline. It uses scripted model
+replies, so no API key is needed:
+
+```bash
+python -m examples.incident_response --offline
+```
+
+```text
+triage: {'severity': 'sev1', 'service': 'checkout', 'customer_facing': True}
+fix: {'action': 'rollback', 'service': 'checkout', 'rollout_percent': 0, 'summary': ...}
+status: {'message': ..., 'next_update_minutes': 30}
+rounds: 2  converged: True
+```
+
+Round 1 flags a deploy to a frozen service, a rollout wider than policy, and a
+status update that promises the next update later than the users were promised.
+The planner and the writer revise in round 2, and the run converges.
+
+## Examples
+
+Four runnable examples show the library on different problems. Each one opens its
+module with the scenario, the agents, the rules and a walkthrough of its demo run.
+Start with the module docstring, linked below.
+
+- [`examples/incident_response`](examples/incident_response/__init__.py): triage, then a
+  fix planner and a status writer. Rules check change freezes, rollout width and the
+  timing promised to customers.
+- [`examples/video_production`](examples/video_production/__init__.py): a script, then a
+  budget agent and a shot-list agent. Rules check location fees, shoot-day length and
+  shot lists that miss a script change.
+
+- [`examples/travel`](examples/travel/__init__.py): a travel planner rebuilt from
+  Voyager-TPF, with its budget arithmetic.
+- [`examples/home_renovation`](examples/home_renovation/__init__.py): a design, then a
+  scheduler and a cost agent. Rules check building clearance, trade order and the
+  materials budget.
+
+The three model-driven examples run offline with `--offline`, using scripted replies
+(no API key). A live run needs the `anthropic` extra, `ANTHROPIC_API_KEY`, and
+`EXAMPLE_MODEL` set to a model name your account can use:
+
+```bash
+EXAMPLE_MODEL=<your model> python -m examples.video_production
+```
+
+The travel example's inventory is synthetic (`examples/travel/sample_inventory.json`).
+Voyager-TPF's recorded fixtures are not included. The parity test reads them from a
+directory you point it at, as described under Development.
+
 ## Development
 
 ```bash
 ruff check .
 ruff format --check .
-mypy --strict src
+mypy --strict src tests examples
 pytest --cov
 ```
 
 All four must pass before a change is merged. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+The travel parity test (`tests/examples/test_travel_parity.py`) is skipped unless
+`VOYAGER_TPF_FIXTURES` names a Voyager-TPF `fixtures/live_inventory` directory. Set it
+to run the test against your own checkout. No fixture data is shipped with this
+repository.
 
 ## Citing
 

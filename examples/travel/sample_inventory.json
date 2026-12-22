@@ -1,0 +1,12 @@
+{
+  "flights": [
+    {"price_usd": 540.0, "airline": "Example Air", "departure": "2027-03-02 08:10"},
+    {"price_usd": 615.0, "airline": "Sample Jet", "departure": "2027-03-02 13:40"},
+    {"price_usd": 702.0, "airline": "Demo Wings", "departure": "2027-03-02 18:05"}
+  ],
+  "hotels": [
+    {"name": "Harbour View Inn", "total_usd": 420.0, "rating": 8.2},
+    {"name": "Old Town Lodge", "total_usd": 510.0, "rating": 9.0},
+    {"name": "Station Rooms", "total_usd": 265.0, "rating": 7.1}
+  ]
+}
