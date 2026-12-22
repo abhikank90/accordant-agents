@@ -88,6 +88,7 @@ By default they are written as one JSON line each to the
 
 ```python
 import logging
+
 logging.basicConfig(level=logging.INFO)
 ```
 
@@ -96,8 +97,8 @@ Prompts and model outputs are withheld from every sink unless you opt in:
 ```python
 from accordant_agents import EventBus, JsonLogSink, MemorySink
 
-bus = EventBus([JsonLogSink(), MemorySink()])           # replaces the default sinks
-bus = EventBus(capture_content=True)                    # opt in to prompts and outputs
+bus = EventBus([JsonLogSink(), MemorySink()])  # replaces the default sinks
+bus = EventBus(capture_content=True)  # opt in to prompts and outputs
 coordinator = Coordinator(agents, rules, bus=bus)
 ```
 
