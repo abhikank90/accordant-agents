@@ -1,32 +1,16 @@
 # accordant-agents
 
-Many LLM-based systems split work across several agents. Each agent is a piece of code,
-usually one that asks a language model, and each one works on a task that is part of a
-shared plan. The trouble is that each agent can do its part well and the whole plan can
-still break a rule nobody checked. Picture two agents planning a trip. One books the
-cheapest flight. The other books a hotel that fits the budget that is left. Each did its
-job well. Together, the trip is over budget, and nobody checked the total.
+accordant-agents is a Python library for a specific type of coordinating pattern in multi-agent systems, where several specialized agents use LLMs to each handle part of a shared plan. The library allows defining custom agents and the tasks they need to do, and agents hand back structured results to the coordinator, which is a deterministic rule based constraint checker. Unlike other multi-agent frameworks the planner here is not an LLM-based judge. Instead, it compares the structured outputs from agents to typed constraints provided by the user specific to their system. This allows the coordination layer to decide when to rerun the agent loop and which agents to rerun based only on those constraints.
 
-accordant-agents is a small Python library for checking that kind of plan. Each agent owns
-certain *constraint types*, and it responds to them in structured, typed form. The part
-that checks those responses and makes the decisions, the *coordinator*, is not an LLM. It
-is rule-based. You write the typed constraints and rules you need, and every response is
-checked against them. A *rule* reports a problem as a *conflict*. The coordinator hands
-each conflict to the agent that owns it, and that agent runs again. This repeats in
-*rounds* until the plan passes or the rounds run out.
+When constraints are already known, writing them as a rule, and checking it costs no LLM call, saving tokens and reducing latency. Users can provide typed constraints and rules as they need. Models are only used by agents to reason and perform tasks which an LLM is good at.
 
-You can also let a model help find problems. In hybrid mode a model proposes possible
-conflicts, and *validators* confirm or reject each one. A validator is a plain, deterministic check,
-not a model. See [Hybrid detection](#hybrid-detection) below.
+The library also has a hybrid mode for finding problems with a model. In hybrid mode, a model proposes possible conflicts, and validators decide which ones count. A validator is a plain, deterministic check, not a model. You write the validators, and a proposed conflict counts only if one of them confirms it.
 
-Every step is logged as an event, so you can read back what happened and why.
+The library emits events as logs for traceability of how agents and coordination is performed. The events cover run and round boundaries, agent runs, rule checks, conflicts, routed messages, reruns, lifecycle changes, escape hatches and model calls. Model cost is tracked per agent and per model once you add prices.
 
-To try it, install the library, then run one of the bundled examples. It works offline and
-needs no API key:
+Users can define as many agents as they want and each agent can use its own LLM. Models can come from Anthropic, OpenAI-compatible servers, Providers like OpenRouter, LangChain, or a client you write yourself.
 
-```bash
-accordant run examples/incident_response
-```
+The four examples are shown below: incident response, video production, travel and home renovation, work offline and need no API key.
 
 ## How it works
 
