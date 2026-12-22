@@ -246,3 +246,22 @@ def test_missing_sdk_raises_with_install_hint(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setitem(sys.modules, "opentelemetry.trace", None)
     with pytest.raises(MissingDependencyError, match=r"accordant-agents\[otel\]"):
         OpenTelemetrySink()
+
+
+def test_untimed_event_outside_a_run_is_a_zero_length_span(
+    exporter: InMemorySpanExporter, tracer: Any
+) -> None:
+    OpenTelemetrySink(tracer).handle(Event(kind=EventKind.CONFLICT_DETECTED, run_id=None))
+    (span,) = _spans(exporter)["accordant.conflict_detected"]
+    assert span.parent is None
+    assert span.start_time == span.end_time
+
+
+def test_timed_event_for_an_unknown_run_has_no_parent(
+    exporter: InMemorySpanExporter, tracer: Any
+) -> None:
+    OpenTelemetrySink(tracer).handle(
+        Event(kind=EventKind.AGENT_RUN, run_id="never-started", duration_s=0.1)
+    )
+    (span,) = _spans(exporter)["accordant.agent_run"]
+    assert span.parent is None
