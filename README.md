@@ -194,14 +194,12 @@ Start with the module docstring, linked below.
 - [`examples/incident_response`](examples/incident_response/__init__.py): triage, then a
   fix planner and a status writer. Rules check change freezes, rollout width and the
   timing promised to customers.
-
 - [`examples/video_production`](examples/video_production/__init__.py): a script, then a
   budget agent and a shot-list agent. Rules check location fees, shoot-day length and
   shot lists that miss a script change.
 
 - [`examples/travel`](examples/travel/__init__.py): a travel planner rebuilt from
   Voyager-TPF, with its budget arithmetic.
-
 - [`examples/home_renovation`](examples/home_renovation/__init__.py): a design, then a
   scheduler and a cost agent. Rules check building clearance, trade order and the
   materials budget.
