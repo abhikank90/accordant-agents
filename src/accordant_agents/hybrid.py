@@ -19,12 +19,16 @@ import json
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import count
 from typing import Any, Protocol
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, JsonValue, ValidationError
 
 from accordant_agents.conflicts import Conflict
+from accordant_agents.cost import CostTracker
 from accordant_agents.errors import CoordinationError
+from accordant_agents.events import Event, EventBus, EventKind
+from accordant_agents.models import ChatMessage, ModelClient
 
 RuleFn = Callable[[Mapping[str, Any]], Sequence[Conflict]]
 
@@ -198,3 +202,180 @@ def validators_for(
 ) -> list[Validator]:
     """Validators that can confirm the candidate's constraint type, in order."""
     return [v for v in validators if candidate.conflict_type in v.constraint_types]
+
+
+# ── Detector ──────────────────────────────────────────────────────────────────
+
+PromptBuilder = Callable[[Mapping[str, Any]], str]
+
+
+def default_prompt(state: Mapping[str, Any]) -> str:
+    """Render the state as JSON. Override this to send only the fields you choose."""
+    return "Current state (JSON):\n" + json.dumps(
+        dict(state), sort_keys=True, default=str, indent=2
+    )
+
+
+def _system_prompt(constraint_types: Iterable[str]) -> str:
+    allowed = ", ".join(sorted(constraint_types)) or "(none)"
+    return (
+        "You look for conflicts between agents' outputs. Reply with JSON only, in the form "
+        '{"candidates": [{"conflict_type": <one of the allowed types>, "agents": [<agent names>], '
+        '"hypothesis": <short text>, "evidence": [<short text>], "suggested_rule": <text or null>, '
+        '"confidence": <number from 0 to 1>}]}. '
+        f"Allowed conflict types: {allowed}. "
+        'If you find no conflicts, reply with {"candidates": []}.'
+    )
+
+
+@dataclass(frozen=True)
+class DetectionOutcome:
+    """What one detection call produced.
+
+    ``confirmed`` conflicts are routing-eligible. ``rejected`` pairs each rejected
+    candidate with its reason. ``malformed`` is true when the reply could not be
+    parsed, in which case no candidates were considered.
+    """
+
+    call_id: str
+    confirmed: tuple[Confirmed, ...]
+    rejected: tuple[tuple[CandidateConflict, Rejected], ...]
+    malformed: bool
+
+
+class HybridDetector:
+    """Asks a model for candidate conflicts, then confirms each one deterministically.
+
+    Calls go through ``client``. If ``cost_tracker`` is given, usage is recorded
+    under ``name`` and events carry the call's cost in that tracker's currency.
+    Events are published to the ``bus`` passed to :meth:`detect`, if any. The
+    model's wording is published only as the event's ``output``, so the bus
+    withholds it unless content capture is on.
+    """
+
+    def __init__(
+        self,
+        client: ModelClient,
+        validators: Sequence[Validator],
+        *,
+        name: str = "hybrid_detector",
+        cost_tracker: CostTracker | None = None,
+        system_prompt: str | None = None,
+        prompt_builder: PromptBuilder = default_prompt,
+    ) -> None:
+        if not validators:
+            raise CoordinationError("HybridDetector needs at least one validator")
+        if not name.strip():
+            raise CoordinationError("detector name must not be blank")
+        self._validators = tuple(validators)
+        self._name = name
+        self._cost_tracker = cost_tracker
+        self._client: ModelClient = (
+            cost_tracker.track(name, client) if cost_tracker is not None else client
+        )
+        self._system = (
+            system_prompt if system_prompt is not None else _system_prompt(self.constraint_types)
+        )
+        self._prompt_builder = prompt_builder
+        self._calls = count(1)
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @property
+    def constraint_types(self) -> frozenset[str]:
+        """Every constraint type some validator can confirm."""
+        types: set[str] = set()
+        for validator in self._validators:
+            types |= validator.constraint_types
+        return frozenset(types)
+
+    async def detect(
+        self,
+        state: Mapping[str, Any],
+        *,
+        run_id: str | None = None,
+        round_num: int | None = None,
+        bus: EventBus | None = None,
+    ) -> DetectionOutcome:
+        """Ask the model for candidates and validate each one against ``state``."""
+        call_id = f"{run_id or 'unscoped'}:{round_num or 0}:{next(self._calls)}"
+        messages = [
+            ChatMessage(role="system", content=self._system),
+            ChatMessage(role="user", content=self._prompt_builder(state)),
+        ]
+        response = await self._client.complete(messages)
+        usage = response.usage
+        model = self._client.name
+        cost = self._cost_tracker.cost_of(model, usage) if self._cost_tracker else None
+        currency = self._cost_tracker.prices.currency if self._cost_tracker else None
+
+        def publish(kind: EventKind, **fields: Any) -> None:
+            if bus is None:
+                return
+            bus.emit(
+                Event(
+                    kind=kind,
+                    run_id=run_id,
+                    round=round_num,
+                    agent=self._name,
+                    model=model,
+                    input_tokens=usage.input_tokens,
+                    output_tokens=usage.output_tokens,
+                    cost=cost,
+                    currency=currency,
+                    **fields,
+                )
+            )
+
+        candidates = parse_candidates(response.text)
+        if candidates is None:
+            publish(
+                EventKind.CONFLICT_REJECTED,
+                attributes={"reason": "malformed_output", "call_id": call_id},
+            )
+            return DetectionOutcome(call_id, (), (), malformed=True)
+
+        confirmed: list[Confirmed] = []
+        rejected: list[tuple[CandidateConflict, Rejected]] = []
+        for candidate in candidates:
+            base: dict[str, JsonValue] = {"call_id": call_id, "confidence": candidate.confidence}
+            publish(
+                EventKind.CONFLICT_PROPOSED,
+                constraint_type=candidate.conflict_type,
+                output=candidate.hypothesis,
+                attributes={**base, "batch_size": len(candidates)},
+            )
+            verdict = self._verdict(candidate, state)
+            if isinstance(verdict, Confirmed):
+                confirmed.append(verdict)
+                publish(
+                    EventKind.CONFLICT_CONFIRMED,
+                    constraint_type=verdict.conflict.type,
+                    fingerprint=verdict.conflict.fingerprint,
+                    attributes=base,
+                )
+            else:
+                rejected.append((candidate, verdict))
+                publish(
+                    EventKind.CONFLICT_REJECTED,
+                    constraint_type=candidate.conflict_type,
+                    attributes={**base, "reason": verdict.reason},
+                )
+        return DetectionOutcome(call_id, tuple(confirmed), tuple(rejected), malformed=False)
+
+    def _verdict(self, candidate: CandidateConflict, state: Mapping[str, Any]) -> Verdict:
+        applicable = validators_for(candidate, self._validators)
+        if not applicable:
+            return Rejected(reason=f"no deterministic validator for {candidate.conflict_type!r}")
+        reason = "no validator confirmed the candidate"
+        for validator in applicable:
+            verdict = validator.validate(candidate, state)
+            if isinstance(verdict, Confirmed):
+                if verdict.conflict.type != candidate.conflict_type:
+                    reason = "validator confirmed a different constraint type"
+                    continue
+                return verdict
+            reason = verdict.reason
+        return Rejected(reason=reason)

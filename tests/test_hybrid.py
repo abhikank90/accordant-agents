@@ -231,3 +231,291 @@ def test_validators_for_returns_only_those_that_cover_the_type_in_order() -> Non
     third = RuleBackedValidator({"location": []})
     assert validators_for(_candidate(), [first, second, third]) == [first, third]
     assert validators_for(_candidate(conflict_type="unknown"), [first, second]) == []
+
+
+# ── Detector ──────────────────────────────────────────────────────────────────
+
+import asyncio  # noqa: E402
+from decimal import Decimal  # noqa: E402
+
+from accordant_agents.cost import CostTracker, Price, PriceTable  # noqa: E402
+from accordant_agents.events import EventBus, EventKind, MemorySink  # noqa: E402
+from accordant_agents.hybrid import (  # noqa: E402
+    DetectionOutcome,
+    HybridDetector,
+    default_prompt,
+)
+from accordant_agents.models import TokenUsage  # noqa: E402
+from tests.fakes import FakeModel  # noqa: E402
+
+BUDGET_TYPE = "budget_breach"
+
+
+def _budget_validator() -> SumLimitValidator:
+    return SumLimitValidator(
+        BUDGET_TYPE, terms=["cost_a", "cost_b"], limit="budget", agents=["agent_a", "agent_b"]
+    )
+
+
+def _location_validator() -> RuleBackedValidator:
+    return RuleBackedValidator({"location": [location_rule]})
+
+
+OVER_BUDGET = {"cost_a": 60, "cost_b": 50, "budget": 100}
+MIXED_STATE = {**OVER_BUDGET, "location_a": "x", "location_b": "x"}
+
+
+def _proposal(*items: dict[str, Any]) -> str:
+    return json.dumps({"candidates": list(items)})
+
+
+def _budget_item(**overrides: Any) -> dict[str, Any]:
+    item: dict[str, Any] = {
+        "conflict_type": BUDGET_TYPE,
+        "agents": ["writer"],
+        "hypothesis": "the total looks too high",
+        "evidence": ["60 + 50"],
+        "suggested_rule": None,
+        "confidence": 0.7,
+    }
+    item.update(overrides)
+    return item
+
+
+def _location_item() -> dict[str, Any]:
+    return {**_budget_item(), "conflict_type": "location", "hypothesis": "far apart?"}
+
+
+def _detect(detector: HybridDetector, state: Mapping[str, Any], **kwargs: Any) -> DetectionOutcome:
+    return asyncio.run(detector.detect(state, **kwargs))
+
+
+def _detector(reply: str, **kwargs: Any) -> tuple[HybridDetector, FakeModel]:
+    model = FakeModel("fake", reply=reply, usage=TokenUsage(input_tokens=3, output_tokens=2))
+    validators = kwargs.pop("validators", [_budget_validator(), _location_validator()])
+    return HybridDetector(model, validators, **kwargs), model
+
+
+def test_confirmed_and_rejected_proposals_are_separated() -> None:
+    detector, _ = _detector(_proposal(_location_item(), _budget_item()))
+    outcome = _detect(detector, MIXED_STATE)
+
+    assert outcome.malformed is False
+    (confirmed,) = outcome.confirmed
+    assert confirmed.conflict.type == BUDGET_TYPE
+    assert confirmed.conflict.evidence == {"limit": 100.0, "total": 110.0}
+    ((candidate, rejected),) = outcome.rejected
+    assert candidate.conflict_type == "location"
+    assert "did not fire" in rejected.reason
+
+
+def test_unverifiable_claim_is_rejected_even_when_the_model_is_confident() -> None:
+    detector, _ = _detector(_proposal(_budget_item(confidence=1.0)))
+    outcome = _detect(detector, {"cost_a": 1, "budget": 100})
+    assert outcome.confirmed == ()
+    ((_, rejected),) = outcome.rejected
+    assert "not derivable" in rejected.reason
+
+
+def test_confirmed_fingerprint_ignores_how_the_model_worded_it() -> None:
+    first, _ = _detector(_proposal(_budget_item()))
+    second, _ = _detector(
+        _proposal(
+            _budget_item(
+                agents=["someone_else"],
+                hypothesis="a different story",
+                evidence=["other words", "more"],
+                suggested_rule="keep it under budget",
+                confidence=0.1,
+            )
+        )
+    )
+    (a,) = _detect(first, OVER_BUDGET).confirmed
+    (b,) = _detect(second, OVER_BUDGET).confirmed
+    assert a.conflict.fingerprint == b.conflict.fingerprint
+    expected = Conflict(
+        type=BUDGET_TYPE, agents=("agent_a", "agent_b"), evidence={"limit": 100, "total": 110}
+    )
+    assert a.conflict.fingerprint == expected.fingerprint
+
+
+def test_rule_confirmation_matches_the_rule_detected_fingerprint() -> None:
+    detector, _ = _detector(_proposal(_location_item()), validators=[_location_validator()])
+    (confirmed,) = _detect(detector, {"location_a": "north", "location_b": "south"}).confirmed
+    assert (
+        confirmed.conflict.fingerprint
+        == location_rule({"location_a": "north", "location_b": "south"})[0].fingerprint
+    )
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "I think there might be a conflict.",
+        json.dumps({"candidates": [{"conflict_type": BUDGET_TYPE}]}),
+        _proposal(_budget_item(confidence=2.0)),
+    ],
+)
+def test_malformed_output_is_rejected_with_one_event(reply: str) -> None:
+    sink = MemorySink()
+    detector, _ = _detector(reply)
+    outcome = _detect(detector, OVER_BUDGET, run_id="r", round_num=1, bus=EventBus([sink]))
+
+    assert outcome.malformed is True
+    assert outcome.confirmed == () and outcome.rejected == ()
+    (event,) = sink.events
+    assert event.kind is EventKind.CONFLICT_REJECTED
+    assert event.attributes["reason"] == "malformed_output"
+
+
+def test_empty_proposal_produces_no_events_and_no_conflicts() -> None:
+    sink = MemorySink()
+    detector, _ = _detector(_proposal())
+    outcome = _detect(detector, OVER_BUDGET, bus=EventBus([sink]))
+    assert outcome.malformed is False
+    assert outcome.confirmed == () and outcome.rejected == ()
+    assert sink.events == ()
+
+
+def test_missing_validator_for_a_proposed_type_is_rejected() -> None:
+    detector, _ = _detector(_proposal(_budget_item(conflict_type="cultural_mismatch")))
+    outcome = _detect(detector, OVER_BUDGET)
+    ((_, rejected),) = outcome.rejected
+    assert "no deterministic validator" in rejected.reason
+
+
+class _WrongTypeValidator:
+    constraint_types = frozenset({BUDGET_TYPE})
+
+    def validate(
+        self, candidate: CandidateConflict, state: Mapping[str, Any]
+    ) -> Confirmed | Rejected:
+        return Confirmed(conflict=Conflict(type="location", agents=("x",)))
+
+
+def test_validator_confirming_another_type_is_not_routed() -> None:
+    detector, _ = _detector(_proposal(_budget_item()), validators=[_WrongTypeValidator()])
+    outcome = _detect(detector, OVER_BUDGET)
+    assert outcome.confirmed == ()
+    ((_, rejected),) = outcome.rejected
+    assert "different constraint type" in rejected.reason
+
+
+def test_later_validator_can_confirm_after_an_earlier_one_rejects() -> None:
+    rejects_first = RuleBackedValidator({BUDGET_TYPE: []})
+    detector, _ = _detector(
+        _proposal(_budget_item()), validators=[rejects_first, _budget_validator()]
+    )
+    (confirmed,) = _detect(detector, OVER_BUDGET).confirmed
+    assert confirmed.conflict.type == BUDGET_TYPE
+
+
+def test_detector_reports_the_union_of_validator_types() -> None:
+    detector, _ = _detector("{}", validators=[_budget_validator(), _location_validator()])
+    assert detector.constraint_types == frozenset({BUDGET_TYPE, "location"})
+    assert detector.name == "hybrid_detector"
+
+
+def test_detector_configuration_is_checked() -> None:
+    with pytest.raises(CoordinationError, match="at least one validator"):
+        HybridDetector(FakeModel(), [])
+    with pytest.raises(CoordinationError, match="must not be blank"):
+        HybridDetector(FakeModel(), [_budget_validator()], name=" ")
+
+
+def test_detection_does_not_mutate_the_state() -> None:
+    state = {**MIXED_STATE}
+    detector, _ = _detector(_proposal(_location_item(), _budget_item()))
+    _detect(detector, state)
+    assert state == MIXED_STATE
+
+
+def test_events_carry_model_tokens_cost_and_proposer() -> None:
+    price = Price(input_per_million=Decimal("1"), output_per_million=Decimal("1"))
+    tracker = CostTracker(PriceTable({"fake": price}))
+    sink = MemorySink()
+    detector, _ = _detector(_proposal(_location_item(), _budget_item()), cost_tracker=tracker)
+    outcome = _detect(detector, MIXED_STATE, run_id="run-h", round_num=2, bus=EventBus([sink]))
+
+    kinds = [e.kind for e in sink.events]
+    assert kinds == [
+        EventKind.CONFLICT_PROPOSED,
+        EventKind.CONFLICT_REJECTED,
+        EventKind.CONFLICT_PROPOSED,
+        EventKind.CONFLICT_CONFIRMED,
+    ]
+    for event in sink.events:
+        assert event.run_id == "run-h"
+        assert event.round == 2
+        assert event.agent == "hybrid_detector"
+        assert event.model == "fake"
+        assert (event.input_tokens, event.output_tokens) == (3, 2)
+        assert event.cost == Decimal("0.000005")
+        assert event.currency == "USD"
+        assert event.attributes["call_id"] == outcome.call_id
+
+    confirmed = sink.of_kind(EventKind.CONFLICT_CONFIRMED)[0]
+    assert confirmed.fingerprint == outcome.confirmed[0].conflict.fingerprint
+    assert confirmed.constraint_type == BUDGET_TYPE
+
+
+def test_proposed_wording_is_withheld_unless_content_is_captured() -> None:
+    detector, _ = _detector(_proposal(_budget_item(hypothesis="secret wording")))
+    sink = MemorySink()
+    _detect(detector, OVER_BUDGET, bus=EventBus([sink]))
+    (proposed,) = sink.of_kind(EventKind.CONFLICT_PROPOSED)
+    assert proposed.output is None
+
+    open_sink = MemorySink()
+    detector2, _ = _detector(_proposal(_budget_item(hypothesis="secret wording")))
+    _detect(detector2, OVER_BUDGET, bus=EventBus([open_sink], capture_content=True))
+    (shown,) = open_sink.of_kind(EventKind.CONFLICT_PROPOSED)
+    assert shown.output == "secret wording"
+
+
+def test_usage_is_recorded_under_the_detector_name() -> None:
+    tracker = CostTracker(
+        PriceTable({"fake": Price(input_per_million=Decimal("1"), output_per_million=Decimal("1"))})
+    )
+    detector, _ = _detector(_proposal(_budget_item()), cost_tracker=tracker)
+    _detect(detector, OVER_BUDGET)
+    summary = tracker.summary()
+    assert summary.by_agent["hybrid_detector"].calls == 1
+    assert summary.by_agent["hybrid_detector"].input_tokens == 3
+
+
+def test_prompts_are_built_from_the_configured_parts() -> None:
+    detector, model = _detector(
+        _proposal(),
+        system_prompt="SYSTEM",
+        prompt_builder=lambda state: f"keys={sorted(state)}",
+    )
+    _detect(detector, {"b": 1, "a": 2})
+    messages = model.calls[0]["messages"]
+    assert [(m.role, m.content) for m in messages] == [
+        ("system", "SYSTEM"),
+        ("user", "keys=['a', 'b']"),
+    ]
+
+
+def test_default_prompt_and_system_prompt_describe_the_state_and_types() -> None:
+    detector, model = _detector(_proposal())
+    _detect(detector, {"budget": 100})
+    system, user = model.calls[0]["messages"]
+    assert BUDGET_TYPE in system.content and "location" in system.content
+    assert user.content == default_prompt({"budget": 100})
+    assert '"budget": 100' in user.content
+
+
+def test_call_ids_are_unique_and_scoped_to_the_round() -> None:
+    detector, _ = _detector(_proposal())
+    first = _detect(detector, {}, run_id="r", round_num=1)
+    second = _detect(detector, {}, run_id="r", round_num=1)
+    assert first.call_id == "r:1:1"
+    assert second.call_id == "r:1:2"
+    assert _detect(detector, {}).call_id == "unscoped:0:3"
+
+
+def test_detection_works_without_a_bus() -> None:
+    detector, _ = _detector(_proposal(_budget_item()))
+    assert len(_detect(detector, OVER_BUDGET).confirmed) == 1
