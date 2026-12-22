@@ -26,6 +26,16 @@ from accordant_agents.errors import (
     RuleError,
     UnknownModelError,
 )
+from accordant_agents.events import (
+    Event,
+    EventBus,
+    EventKind,
+    JsonLogSink,
+    MemorySink,
+    Sink,
+    observe_costs,
+    run_scope,
+)
 from accordant_agents.lifecycle import (
     ConvergenceSummary,
     LifecycleDelta,
@@ -54,10 +64,15 @@ __all__ = [
     "CostSummary",
     "CostTracker",
     "DuplicateModelError",
+    "Event",
+    "EventBus",
     "EventHook",
+    "EventKind",
+    "JsonLogSink",
     "LifecycleDelta",
     "LifecycleRecord",
     "LifecycleTracker",
+    "MemorySink",
     "Message",
     "MissingDependencyError",
     "Mode",
@@ -70,6 +85,7 @@ __all__ = [
     "Rule",
     "RuleError",
     "RunResult",
+    "Sink",
     "Status",
     "TokenUsage",
     "Totals",
@@ -79,4 +95,6 @@ __all__ = [
     "model_name",
     "normalize_text",
     "normalize_value",
+    "observe_costs",
+    "run_scope",
 ]
