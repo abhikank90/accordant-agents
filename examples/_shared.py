@@ -75,6 +75,15 @@ async def ask(
         raise ModelReplyError(f"agent {name!r} got an invalid reply: {exc}") from exc
 
 
+def _payload_of(content: str) -> dict[str, Any]:
+    """The prompt as a dict. Plain-text prompts become ``{"text": ...}``."""
+    try:
+        value = json.loads(content)
+    except json.JSONDecodeError:
+        return {"text": content}
+    return value if isinstance(value, dict) else {"value": value}
+
+
 class ScriptedModel:
     """A model client that answers from ``respond(system, payload)``. Records each call."""
 
@@ -95,7 +104,7 @@ class ScriptedModel:
         temperature: float | None = None,
     ) -> ModelResponse:
         system = messages[0].content
-        payload: dict[str, Any] = json.loads(messages[-1].content)
+        payload = _payload_of(messages[-1].content)
         self.calls.append({"system": system, "payload": payload})
         text = self._respond(system, payload)
         return ModelResponse(
