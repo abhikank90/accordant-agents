@@ -57,7 +57,7 @@ pip install "accordant-agents[anthropic]"
 | `otel`       | OpenTelemetry tracing sink       |
 | `dev`        | pytest, ruff, mypy and coverage  |
 
-The version is 0.1.0 and the project is pre-release, so the API may change before 1.0. The
+The version is 0.1.1 and the project is pre-release, so the API may change before 1.0. The
 core needs only the standard library and pydantic. Nothing reads an API key unless users
 pass one in.
 

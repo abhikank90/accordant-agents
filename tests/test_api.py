@@ -34,7 +34,7 @@ def test_root_exports_match_submodules() -> None:
 
 
 def test_version_is_exported() -> None:
-    assert __version__ == "0.1.0"
+    assert __version__ == "0.1.1"
 
 
 def test_importing_core_loads_no_provider_sdk() -> None:

@@ -7,7 +7,7 @@ authors:
   - family-names: Kankanala
     given-names: Abhishek Reddy
     orcid: "https://orcid.org/0009-0007-1951-8431"
-version: 0.1.0
+version: 0.1.1
 license: MIT
 repository-code: "https://github.com/abhikank90/accordant-agents"
 url: "https://github.com/abhikank90/accordant-agents"
