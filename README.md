@@ -2,7 +2,7 @@
 
 accordant-agents is a Python library for a specific type of coordinating pattern in multi-agent systems, where several specialized agents use LLMs to each handle part of a shared plan. The library allows defining custom agents and the tasks they need to do, and agents hand back structured results to the coordinator, which is a deterministic rule based constraint checker. Unlike other multi-agent frameworks the coordinator here is not an LLM-based judge. Instead, it compares the structured outputs from agents to typed constraints provided by the user specific to their system. This allows the coordinator to decide when to rerun the agent loop and which agents to rerun based only on those constraints.
 
-Each conflict gets a stable ID, called a fingerprint, so the same problem is recognized from one round to the next. The coordinator tracks each conflict as new, persisting, resolved or reopened. By default, only the agents that own a conflict run again. If three or more agents are flagged at once, every agent reruns instead. The rounds are capped at three by default, counting the first round.
+Each conflict gets a stable ID, called a fingerprint, so the same problem is recognized from one round to the next. The coordinator tracks each conflict as new, persisting, resolved or reopened. By default, only the agents that own a conflict run again. If three or more agents are flagged at once, every agent reruns instead. The rounds are capped at three by default, counting the first round. Users can change this with `max_rounds` when they create the coordinator. The threshold of three for a full rerun can be changed with `escape_threshold`.
 
 When constraints are already known, writing them as a rule, and checking it costs no LLM call, saving tokens and reducing latency. Users can provide typed constraints and rules as they need. Each constraint type has exactly one owning agent, and the coordinator checks this when it is built. Models are only used by agents to reason and perform tasks which an LLM is good at.
 
@@ -11,8 +11,6 @@ The library also has a hybrid mode for finding problems with a model. In hybrid 
 The library emits events as logs for traceability of how agents and coordination is performed. The events cover run and round boundaries, agent runs, rule checks, conflicts, routed messages, reruns, lifecycle changes, escape hatches and model calls. Model cost is tracked per agent and per model once they add prices. By default, prompts and model outputs are redacted from events, so logs do not carry them unless users turn content capture on. Events can also be exported to OpenTelemetry.
 
 Users can define as many agents as they want and each agent can use its own LLM. Models can come from Anthropic, OpenAI-compatible servers, Providers like OpenRouter, LangChain, or a client they write themselves.
-
-There is no agent framework to learn. It is plain Python, and the core depends only on the standard library and pydantic.
 
 The four examples are shown below: incident response, video production, travel and home renovation, work offline and need no API key.
 
