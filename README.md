@@ -1,30 +1,29 @@
 # accordant-agents
 
-accordant-agents lets several agents work on one plan without stepping on each other.
-Each agent is responsible for a kind of constraint, such as the budget, the change freeze
-or the order of trades. Rules check the shared plan and report anything that breaks a
-constraint. The library sends each problem to the agent that owns it and reruns only that
-agent, until the plan is consistent or the rounds run out.
+Picture two helpers planning a trip. One finds the cheapest flight. The other books a
+hotel that is well rated and fits what is left of the budget. Each did its job well.
+Together, though, the trip costs more than the budget, and nobody checked the total.
 
-You'd reach for it when every part of a plan looks fine on its own but the whole still
-breaks a rule nobody checked. A trip can fit the flight budget and still blow the total.
-A renovation schedule can start tiling before the plumbing is finished. Asking one model to
-get everything right in a single pass works until it doesn't, and afterwards it's hard to
-say why a plan was accepted. Here each problem is a named conflict with its evidence, each
-fix has an owner, and every round is recorded, so you can read a run back or compare two.
+accordant-agents is a small Python library for this kind of problem. Each helper is an
+*agent*: a piece of code, often one that asks a language model, that owns one part of the
+plan. A *rule* is a check that looks at the whole plan and reports a problem. The problem
+is called a *conflict*. When a rule finds one, the library hands it to the agent that owns
+it, and that agent runs again. This repeats in *rounds*, one pass at a time, until the plan
+passes every rule or the rounds run out.
 
-The coordination itself is deterministic and makes no network calls. The core needs only
-the standard library and pydantic. Models are optional, and each agent can use a different
-provider. The project is version 0.1.0 and still pre-release, so expect the API to change
-before 1.0. It is not on PyPI yet, so install it from a checkout.
+Every step is logged as an event, so you can read back what happened and why.
 
-For the longer explanations, see [concepts](docs/concepts.md),
-[observability](docs/observability.md), the [model map](docs/model-map.md) and the
-[API reference](docs/api.md).
+To try it, run one of the bundled examples. It works offline and needs no API key. Install
+first, as described below, then run:
+
+```bash
+accordant run examples/incident_response
+```
 
 ## Install
 
-From a checkout, with Python 3.10 or newer:
+Clone the repository and install it into a virtual environment. You need Python 3.10 or
+newer:
 
 ```bash
 git clone https://github.com/abhikank90/accordant-agents.git
@@ -34,8 +33,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 ```
 
-Optional extras add model providers and tracing. Install only the ones you use, and
-nothing reads an API key unless you pass one in:
+Optional extras add model providers and tracing. Install only the ones you use:
 
 | Extra        | What it adds                     |
 | ------------ | -------------------------------- |
@@ -44,6 +42,14 @@ nothing reads an API key unless you pass one in:
 | `langchain`  | LangChain chat model adapter     |
 | `otel`       | OpenTelemetry tracing sink       |
 | `dev`        | pytest, ruff, mypy and coverage  |
+
+A few details. The version is 0.1.0 and the project is pre-release, so the API may change
+before 1.0. It isn't on PyPI yet, which is why you install from a checkout. The core needs
+only the standard library and pydantic. Nothing reads an API key unless you pass one in.
+
+For longer explanations, see [concepts](docs/concepts.md),
+[observability](docs/observability.md), the [model map](docs/model-map.md) and the
+[API reference](docs/api.md).
 
 ## Usage
 
