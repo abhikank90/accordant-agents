@@ -187,22 +187,25 @@ The planner and the writer revise in round 2, and the run converges.
 
 ## Examples
 
-Every agent in the examples below calls its model through a `ModelRegistry`. Their
-tests use fake model clients only.
+Four runnable examples show the library on different problems. Each one opens its
+module with the scenario, the agents, the rules and a walkthrough of its demo run.
+Start with the module docstring, linked below.
 
-- `examples/incident_response/`: triage, a fix planner and a status writer. Rules
-  check the change freeze, the rollout width and the status timing.
-- `examples/video_production/`: a script, a shot list and a budget. Rules check
-  location fees against the allowance, shoot-day length, and shot lists that miss a
-  script change.
-- `examples/home_renovation/`: a design, a contractor scheduler and a cost agent.
-  Rules check building clearance, trade order (for example, tiler after plumber),
-  and the materials budget.
-- `examples/travel/`: a travel planner rebuilt on the library, with the Voyager-TPF
-  budget rule. Its intent and summary steps call models through the registry.
+- [`examples/incident_response`](examples/incident_response/__init__.py): triage, then a
+  fix planner and a status writer. Rules check change freezes, rollout width and the
+  timing promised to customers.
+- [`examples/video_production`](examples/video_production/__init__.py): a script, then a
+  budget agent and a shot-list agent. Rules check location fees, shoot-day length and
+  shot lists that miss a script change.
+- [`examples/home_renovation`](examples/home_renovation/__init__.py): a design, then a
+  scheduler and a cost agent. Rules check building clearance, trade order and the
+  materials budget.
+- [`examples/travel`](examples/travel/__init__.py): a travel planner rebuilt from
+  Voyager-TPF, with its budget arithmetic.
 
-Each example runs offline with `--offline`. A live run needs the `anthropic` extra,
-`ANTHROPIC_API_KEY`, and `EXAMPLE_MODEL` set to a model name your account can use:
+The three model-driven examples run offline with `--offline`, using scripted replies
+(no API key). A live run needs the `anthropic` extra, `ANTHROPIC_API_KEY`, and
+`EXAMPLE_MODEL` set to a model name your account can use:
 
 ```bash
 EXAMPLE_MODEL=<your model> python -m examples.video_production
