@@ -1,24 +1,53 @@
 # accordant-agents
 
-Picture two helpers planning a trip. One finds the cheapest flight. The other books a
-hotel that is well rated and fits what is left of the budget. Each did its job well.
-Together, though, the trip costs more than the budget, and nobody checked the total.
+Many LLM-based systems split work across several agents. Each agent is a piece of code,
+usually one that asks a language model, and each one works on a task that is part of a
+shared plan. The trouble is that each agent can do its part well and the whole plan can
+still break a rule nobody checked. Picture two agents planning a trip. One books the
+cheapest flight. The other books a hotel that fits the budget that is left. Each did its
+job well. Together, the trip is over budget, and nobody checked the total.
 
-accordant-agents is a small Python library for this kind of problem. Each helper is an
-*agent*: a piece of code, often one that asks a language model, that owns one part of the
-plan. A *rule* is a check that looks at the whole plan and reports a problem. The problem
-is called a *conflict*. When a rule finds one, the library hands it to the agent that owns
-it, and that agent runs again. This repeats in *rounds*, one pass at a time, until the plan
-passes every rule or the rounds run out.
+accordant-agents is a small Python library for checking that kind of plan. Each agent owns
+certain *constraint types*, and it responds to them in structured, typed form. The part
+that checks those responses and makes the decisions, the *coordinator*, is not an LLM. It
+is rule-based. You write the typed constraints and rules you need, and every response is
+checked against them. A *rule* reports a problem as a *conflict*. The coordinator hands
+each conflict to the agent that owns it, and that agent runs again. This repeats in
+*rounds* until the plan passes or the rounds run out.
+
+You can also let a model help find problems. In hybrid mode a model proposes possible
+conflicts, and *validators* confirm or reject each one. A validator is a plain, deterministic check,
+not a model. See [Hybrid detection](#hybrid-detection) below.
 
 Every step is logged as an event, so you can read back what happened and why.
 
-To try it, run one of the bundled examples. It works offline and needs no API key. Install
-first, as described below, then run:
+To try it, install the library, then run one of the bundled examples. It works offline and
+needs no API key:
 
 ```bash
 accordant run examples/incident_response
 ```
+
+## How it works
+
+- **Agents own constraint types.** Every constraint type has exactly one owning agent.
+  The coordinator checks ownership when it is built.
+- **Rules find conflicts.** A rule is a function from the shared state to a list of
+  conflicts. Each conflict has a stable fingerprint, so the same violation is recognised
+  across rounds.
+- **Conflicts are routed to their owners.** Only the owners of open conflicts run again
+  (`targeted` mode, the default). `full_rerun` and `broadcast` modes are also available,
+  and an escape hatch re-runs everyone when many agents are flagged at once.
+- **Lifecycle tracking.** Each conflict is tracked as new, persisting, resolved or
+  reopened. The run reports open conflicts per round and the round it converged.
+- **Pluggable models per agent.** An agent names its model, and a registry maps names to
+  clients. Clients exist for Anthropic, OpenAI-compatible servers and LangChain chat
+  models, and you can add your own. Agents that use no model need no registry entry.
+- **Optional LLM-proposed conflicts.** A model can propose conflicts that no rule encodes.
+  A deterministic validator confirms or rejects each one before it reaches the coordinator.
+- **Observability.** Runs publish typed events, which can be logged as JSON, kept in
+  memory, sent to OpenTelemetry, or printed by the CLI. Prompts and outputs are withheld
+  unless you opt in. Model cost can be tracked per agent and per model.
 
 ## Install
 
