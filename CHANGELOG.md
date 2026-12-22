@@ -23,6 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `OpenAIClient` with `base_url` for OpenAI-compatible servers (`openai`), and
   `LangChainClient` for any LangChain chat model (`langchain`). Clients are built with
   the caller's own keys; the package ships none.
+- Observability: typed `Event`s for run, round, agent run, rule check, conflict, routed
+  message, re-run, lifecycle change, escape hatch and model call, delivered through an
+  `EventBus` to pluggable sinks. The default sink writes JSON lines to the
+  `accordant_agents.events` logger. Prompts and outputs are withheld unless
+  `capture_content=True`. Model calls are attributed to the run, round and agent
+  through `observe_costs` and `run_scope`. `OpenTelemetrySink` (extra `otel`) emits a
+  root span per run with timed child spans. A failed run still reports `run_finished`
+  with error status.
 
 - Repository scaffold: packaging metadata (hatchling, MIT), `src/accordant_agents`
   package with `py.typed`, the `accordant` console script with `--version`,

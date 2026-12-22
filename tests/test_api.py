@@ -40,9 +40,10 @@ def test_version_is_exported() -> None:
 def test_importing_core_loads_no_provider_sdk() -> None:
     # Run in a fresh interpreter so modules loaded by other tests cannot hide a leak.
     code = (
-        "import sys, accordant_agents.adapters.anthropic_adapter, "
+        "import sys, accordant_agents, accordant_agents.otel, "
+        "accordant_agents.adapters.anthropic_adapter, "
         "accordant_agents.adapters.openai_adapter, accordant_agents.adapters.langchain_adapter; "
-        "leaked = {'anthropic', 'openai', 'langchain_core'} & set(sys.modules); "
+        "leaked = {'anthropic', 'openai', 'langchain_core', 'opentelemetry'} & set(sys.modules); "
         "print(sorted(leaked))"
     )
     result = subprocess.run(

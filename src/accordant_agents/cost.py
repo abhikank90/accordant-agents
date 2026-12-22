@@ -14,13 +14,18 @@ a cost total is never silently understated.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import time
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 
 from accordant_agents.models import ChatMessage, ModelClient, ModelResponse, TokenUsage
 
 _PER_MILLION = Decimal(1_000_000)
+
+CallObserver = Callable[["UsageRecord", Sequence[ChatMessage], ModelResponse, float], None]
+"""Called after each tracked call with the usage record, the prompt, the response and the
+call's duration in seconds."""
 
 
 @dataclass(frozen=True)
@@ -126,6 +131,7 @@ class CostTracker:
     def __init__(self, prices: PriceTable | None = None) -> None:
         self._prices = prices if prices is not None else PriceTable()
         self._records: list[UsageRecord] = []
+        self._observers: list[CallObserver] = []
 
     @property
     def prices(self) -> PriceTable:
@@ -138,6 +144,24 @@ class CostTracker:
     def record(self, agent: str, model: str, usage: TokenUsage) -> None:
         """Record one call made by ``agent`` to ``model``."""
         self._records.append(UsageRecord(agent=agent, model=model, usage=usage))
+
+    def add_observer(self, observer: CallObserver) -> None:
+        """Call ``observer`` after every call recorded through a tracked client."""
+        self._observers.append(observer)
+
+    def record_call(
+        self,
+        agent: str,
+        model: str,
+        messages: Sequence[ChatMessage],
+        response: ModelResponse,
+        duration_s: float,
+    ) -> None:
+        """Record a completed call and notify observers."""
+        entry = UsageRecord(agent=agent, model=model, usage=response.usage)
+        self._records.append(entry)
+        for observer in self._observers:
+            observer(entry, messages, response, duration_s)
 
     def cost_of(self, model: str, usage: TokenUsage) -> Decimal | None:
         """Cost of ``usage`` under ``model``'s price, or ``None`` if unpriced."""
@@ -191,8 +215,15 @@ class _TrackedClient:
         max_tokens: int | None = None,
         temperature: float | None = None,
     ) -> ModelResponse:
+        started = time.perf_counter()
         response = await self._client.complete(
             messages, max_tokens=max_tokens, temperature=temperature
         )
-        self._tracker.record(self._agent, self._client.name, response.usage)
+        self._tracker.record_call(
+            self._agent,
+            self._client.name,
+            messages,
+            response,
+            time.perf_counter() - started,
+        )
         return response

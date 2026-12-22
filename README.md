@@ -79,6 +79,38 @@ tracked = tracker.track("planner", client)  # use `tracked` wherever the agent c
 
 Do not commit keys. Use environment variables or your own secret store.
 
+## Observability
+
+The coordinator publishes typed events (run, round, agent run, rule check,
+conflict, routed message, re-run, lifecycle change, escape hatch, model call).
+By default they are written as one JSON line each to the
+`accordant_agents.events` logger at INFO:
+
+```python
+import logging
+
+logging.basicConfig(level=logging.INFO)
+```
+
+Prompts and model outputs are withheld from every sink unless you opt in:
+
+```python
+from accordant_agents import EventBus, JsonLogSink, MemorySink
+
+bus = EventBus([JsonLogSink(), MemorySink()])  # replaces the default sinks
+bus = EventBus(capture_content=True)  # opt in to prompts and outputs
+coordinator = Coordinator(agents, rules, bus=bus)
+```
+
+OpenTelemetry spans are optional. Install the `otel` extra and pass the sink
+the tracer you configured:
+
+```python
+from accordant_agents.otel import OpenTelemetrySink
+
+bus = EventBus([OpenTelemetrySink(tracer)])
+```
+
 ## Development
 
 ```bash
