@@ -10,7 +10,22 @@ from accordant_agents.coordinator import (
     Rule,
     RunResult,
 )
-from accordant_agents.errors import CoordinationError, OwnershipError, RuleError
+from accordant_agents.cost import (
+    CostSummary,
+    CostTracker,
+    Price,
+    PriceTable,
+    Totals,
+    UsageRecord,
+)
+from accordant_agents.errors import (
+    CoordinationError,
+    DuplicateModelError,
+    MissingDependencyError,
+    OwnershipError,
+    RuleError,
+    UnknownModelError,
+)
 from accordant_agents.lifecycle import (
     ConvergenceSummary,
     LifecycleDelta,
@@ -18,27 +33,48 @@ from accordant_agents.lifecycle import (
     LifecycleTracker,
     Status,
 )
+from accordant_agents.models import (
+    ChatMessage,
+    ModelClient,
+    ModelRegistry,
+    ModelResponse,
+    TokenUsage,
+)
 
 __version__ = "0.1.0"
 
 __all__ = [
     "COORDINATOR_NAME",
     "Agent",
+    "ChatMessage",
     "Conflict",
     "ConvergenceSummary",
     "CoordinationError",
     "Coordinator",
+    "CostSummary",
+    "CostTracker",
+    "DuplicateModelError",
     "EventHook",
     "LifecycleDelta",
     "LifecycleRecord",
     "LifecycleTracker",
     "Message",
+    "MissingDependencyError",
     "Mode",
+    "ModelClient",
+    "ModelRegistry",
+    "ModelResponse",
     "OwnershipError",
+    "Price",
+    "PriceTable",
     "Rule",
     "RuleError",
     "RunResult",
     "Status",
+    "TokenUsage",
+    "Totals",
+    "UnknownModelError",
+    "UsageRecord",
     "__version__",
     "model_name",
     "normalize_text",

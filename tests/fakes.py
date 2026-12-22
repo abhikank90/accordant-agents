@@ -7,6 +7,7 @@ from typing import Any
 
 from accordant_agents.agents import Message
 from accordant_agents.conflicts import Conflict
+from accordant_agents.models import ChatMessage, ModelResponse, TokenUsage
 
 Respond = Callable[[Mapping[str, Any], Sequence[Message]], Any]
 
@@ -80,3 +81,35 @@ def gap_rule(state: Mapping[str, Any]) -> list[Conflict]:
     if gap <= 60:
         return []
     return [Conflict(type="timing", agents=("agent_b",), evidence={"gap": gap})]
+
+
+class FakeModel:
+    """A model client that returns a fixed reply and records every call."""
+
+    def __init__(
+        self,
+        name: str = "fake-model",
+        *,
+        reply: str = "ok",
+        usage: TokenUsage | None = None,
+    ) -> None:
+        self._name = name
+        self.reply = reply
+        self.usage = usage if usage is not None else TokenUsage(input_tokens=1, output_tokens=1)
+        self.calls: list[dict[str, Any]] = []
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    async def complete(
+        self,
+        messages: Sequence[ChatMessage],
+        *,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+    ) -> ModelResponse:
+        self.calls.append(
+            {"messages": tuple(messages), "max_tokens": max_tokens, "temperature": temperature}
+        )
+        return ModelResponse(text=self.reply, usage=self.usage, model=self._name)
