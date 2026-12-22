@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from accordant_agents.adapters._deps import load_provider
+from accordant_agents._optional import load_provider
 from accordant_agents.models import ChatMessage, ModelResponse, TokenUsage
 
 

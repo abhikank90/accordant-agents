@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from accordant_agents.adapters._deps import load_provider
+from accordant_agents._optional import load_provider
 from accordant_agents.adapters.anthropic_adapter import AnthropicClient
 from accordant_agents.adapters.langchain_adapter import LangChainClient
 from accordant_agents.adapters.openai_adapter import OpenAIClient
