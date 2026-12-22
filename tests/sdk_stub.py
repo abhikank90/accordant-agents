@@ -41,18 +41,22 @@ class OpenAIStub:
             def do_POST(self) -> None:
                 length = int(self.headers["Content-Length"])
                 requests.append(json.loads(self.rfile.read(length)))
-                body = json.dumps({
-                    "id": "stub",
-                    "object": "chat.completion",
-                    "created": 0,
-                    "model": "stub-model",
-                    "choices": [{
-                        "index": 0,
-                        "message": {"role": "assistant", "content": REPLY_TEXT},
-                        "finish_reason": "stop",
-                    }],
-                    "usage": {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5},
-                }).encode()
+                body = json.dumps(
+                    {
+                        "id": "stub",
+                        "object": "chat.completion",
+                        "created": 0,
+                        "model": "stub-model",
+                        "choices": [
+                            {
+                                "index": 0,
+                                "message": {"role": "assistant", "content": REPLY_TEXT},
+                                "finish_reason": "stop",
+                            }
+                        ],
+                        "usage": {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5},
+                    }
+                ).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))

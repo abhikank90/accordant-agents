@@ -16,10 +16,15 @@ from tests.sdk_stub import REPLY_TEXT, OpenAIStub
 
 def test_langchain_adapter_with_real_chat_model_round_trips() -> None:
     langchain_openai = pytest.importorskip("langchain_openai")
-    messages = [ChatMessage(role="system", content="Be brief."), ChatMessage(role="user", content="Hi")]
+    messages = [
+        ChatMessage(role="system", content="Be brief."),
+        ChatMessage(role="user", content="Hi"),
+    ]
 
     with OpenAIStub() as stub:
-        chat = langchain_openai.ChatOpenAI(model="stub-model", api_key="test-key", base_url=stub.base_url)
+        chat = langchain_openai.ChatOpenAI(
+            model="stub-model", api_key="test-key", base_url=stub.base_url
+        )
         client = LangChainClient(chat, name="stub-model")
         response = asyncio.run(client.complete(messages, max_tokens=20, temperature=0.2))
         body = stub.requests[-1]

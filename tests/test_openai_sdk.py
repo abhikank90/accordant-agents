@@ -18,7 +18,10 @@ from tests.sdk_stub import REPLY_TEXT, OpenAIStub
 def test_openai_adapter_sends_only_parameters_the_sdk_accepts() -> None:
     completions = pytest.importorskip("openai.resources.chat.completions")
     accepted = set(inspect.signature(completions.AsyncCompletions.create).parameters)
-    messages = [ChatMessage(role="system", content="Be brief."), ChatMessage(role="user", content="Hi")]
+    messages = [
+        ChatMessage(role="system", content="Be brief."),
+        ChatMessage(role="user", content="Hi"),
+    ]
 
     with OpenAIStub() as stub:
         client = OpenAIClient("stub-model", api_key="test-key", base_url=stub.base_url)
