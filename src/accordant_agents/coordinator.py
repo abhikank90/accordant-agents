@@ -135,38 +135,49 @@ class Coordinator:
         )
 
         round_num = 1
-        selected: tuple[Agent, ...] = self._agents
-        inboxes: dict[str, list[Message]] = {}
-        while True:
-            round_started = perf_counter()
-            state = await self._execute(state, selected, inboxes, round_num, rid)
-            conflicts = self._detect(state, round_num, rid)
-            delta = tracker.observe(round_num, conflicts)
-            types.update({c.fingerprint: c.type for c in conflicts})
-            self._publish_lifecycle(rid, round_num, delta, types)
-            conflicts_per_round.append(conflicts)
-            reruns.append(tuple(agent.name for agent in selected))
-            self._emit("conflicts_detected", {"round": round_num, "count": len(conflicts)})
-            self._publish(
-                EventKind.ROUND_FINISHED,
-                rid,
-                round=round_num,
-                duration_s=perf_counter() - round_started,
-                attributes={"conflicts": len(conflicts)},
-            )
-            if not conflicts or round_num >= self._max_rounds:
-                break
-            round_num += 1
-            plan = self._plan_round(conflicts, round_num, rid)
-            inboxes, selected = plan.inboxes, plan.selected
-            for agent in selected:
+        try:
+            selected: tuple[Agent, ...] = self._agents
+            inboxes: dict[str, list[Message]] = {}
+            while True:
+                round_started = perf_counter()
+                state = await self._execute(state, selected, inboxes, round_num, rid)
+                conflicts = self._detect(state, round_num, rid)
+                delta = tracker.observe(round_num, conflicts)
+                types.update({c.fingerprint: c.type for c in conflicts})
+                self._publish_lifecycle(rid, round_num, delta, types)
+                conflicts_per_round.append(conflicts)
+                reruns.append(tuple(agent.name for agent in selected))
+                self._emit("conflicts_detected", {"round": round_num, "count": len(conflicts)})
                 self._publish(
-                    EventKind.RERUN,
+                    EventKind.ROUND_FINISHED,
                     rid,
                     round=round_num,
-                    agent=agent.name,
-                    attributes={"reason": plan.reason},
+                    duration_s=perf_counter() - round_started,
+                    attributes={"conflicts": len(conflicts)},
                 )
+                if not conflicts or round_num >= self._max_rounds:
+                    break
+                round_num += 1
+                plan = self._plan_round(conflicts, round_num, rid)
+                inboxes, selected = plan.inboxes, plan.selected
+                for agent in selected:
+                    self._publish(
+                        EventKind.RERUN,
+                        rid,
+                        round=round_num,
+                        agent=agent.name,
+                        attributes={"reason": plan.reason},
+                    )
+
+        except BaseException:
+            self._publish(
+                EventKind.RUN_FINISHED,
+                rid,
+                round=round_num,
+                duration_s=perf_counter() - run_started,
+                attributes={"status": "error"},
+            )
+            raise
 
         summary = tracker.convergence_summary()
         self._emit("run_finished", {"rounds": round_num, "converged": summary.converged})

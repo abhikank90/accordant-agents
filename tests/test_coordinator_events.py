@@ -262,7 +262,9 @@ def test_failing_agent_is_reported_as_error_and_the_error_propagates() -> None:
     (agent_run,) = sink.of_kind(EventKind.AGENT_RUN)
     assert agent_run.agent == "broken"
     assert agent_run.attributes == {"status": "error"}
-    assert sink.of_kind(EventKind.RUN_FINISHED) == ()
+    (run_finished,) = sink.of_kind(EventKind.RUN_FINISHED)
+    assert run_finished.attributes == {"status": "error"}
+    assert run_finished.run_id == agent_run.run_id
 
 
 # ── Observability never changes results ───────────────────────────────────────
