@@ -7,6 +7,7 @@ test suite regenerates it in memory and fails when the committed file is stale.
 
 from __future__ import annotations
 
+import enum
 import inspect
 import re
 from collections.abc import Callable
@@ -36,17 +37,26 @@ def _doc(obj: object) -> str:
 _ADDRESS = re.compile(r" at 0x[0-9a-fA-F]+>")
 
 
+def _stable(text: str) -> str:
+    """Drop module prefixes whose rendering differs between Python versions."""
+    return text.replace("collections.abc.", "").replace("typing.", "")
+
+
 def _signature(obj: Callable[..., Any]) -> str:
     try:
         text = str(inspect.signature(obj, eval_str=True))
     except (TypeError, ValueError, NameError):
         return "(...)"
     # Default values that are functions repr with a memory address, which changes per run.
-    return _ADDRESS.sub(">", text)
+    return _stable(_ADDRESS.sub(">", text))
 
 
 def _class_header(name: str, cls: type) -> str:
     """``class Name(args)``, or just ``class Name`` when the signature is only *args/**kwargs."""
+    if issubclass(cls, enum.Enum):
+        # The Enum call signature gained a ``boundary`` parameter in Python 3.11, so it is
+        # left out to keep the reference the same on every supported version.
+        return f"class {name}"
     try:
         params = inspect.signature(cls, eval_str=True).parameters.values()
     except (TypeError, ValueError, NameError):
@@ -86,7 +96,9 @@ def _class_block(name: str, cls: type) -> list[str]:
 
 
 def _entry(name: str, obj: object) -> list[str]:
-    if isinstance(obj, type):
+    # ``type(obj)`` rather than ``isinstance``: on Python 3.11+ a typing alias reports the
+    # class it wraps through ``__class__``, which would misfile aliases as classes.
+    if issubclass(type(obj), type):
         return _class_block(name, obj)
     if inspect.isfunction(obj):
         return [
@@ -96,7 +108,8 @@ def _entry(name: str, obj: object) -> list[str]:
             "",
             *_function_block(name, obj),
         ]
-    return [f"### `{name}`", "", f"Type alias or constant: `{obj!r}`.", ""]
+    rendered = _stable(repr(obj))
+    return [f"### `{name}`", "", f"Type alias or constant: `{rendered}`.", ""]
 
 
 def render() -> str:

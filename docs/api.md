@@ -25,7 +25,7 @@ Unique name of the agent within one coordinator.
 
 Constraint types this agent is responsible for resolving.
 
-#### `Agent.run(self, state: collections.abc.Mapping[str, typing.Any], inbox: collections.abc.Sequence[accordant_agents.agents.Message]) -> collections.abc.Mapping[str, typing.Any]`
+#### `Agent.run(self, state: Mapping[str, Any], inbox: Sequence[accordant_agents.agents.Message]) -> Mapping[str, Any]`
 
 Read ``state`` and the messages in ``inbox``; return the keys to update.
 
@@ -40,7 +40,7 @@ Defined in `accordant_agents.hybrid`.
 One conflict the model proposes. It is a suggestion, not a conflict.
 
 ```python
-class CandidateConflict(*, conflict_type: typing.Annotated[str, MinLen(min_length=1)], agents: typing.Annotated[list[str], MinLen(min_length=1)], hypothesis: str, evidence: list[str] = <factory>, suggested_rule: str | None = None, confidence: typing.Annotated[float, Ge(ge=0.0), Le(le=1.0)]) -> None
+class CandidateConflict(*, conflict_type: Annotated[str, MinLen(min_length=1)], agents: Annotated[list[str], MinLen(min_length=1)], hypothesis: str, evidence: list[str] = <factory>, suggested_rule: str | None = None, confidence: Annotated[float, Ge(ge=0.0), Le(le=1.0)]) -> None
 ```
 
 ### `ChatMessage`
@@ -73,7 +73,7 @@ A typed conflict between two or more agents.
 involved. ``evidence`` holds the structured facts that show the violation.
 
 ```python
-class Conflict(*, type: typing.Annotated[str, MinLen(min_length=1)], agents: typing.Annotated[tuple[str, ...], MinLen(min_length=1)], evidence: dict[str, JsonValue] = <factory>, severity: Literal['low', 'normal', 'high'] = 'normal') -> None
+class Conflict(*, type: Annotated[str, MinLen(min_length=1)], agents: Annotated[tuple[str, ...], MinLen(min_length=1)], evidence: dict[str, JsonValue] = <factory>, severity: Literal['low', 'normal', 'high'] = 'normal') -> None
 ```
 
 #### `Conflict.fingerprint` (property)
@@ -114,7 +114,7 @@ Registration is validated in the constructor. Each constraint type that has
 a rule must have exactly one owner, and no constraint type may have several.
 
 ```python
-class Coordinator(agents: collections.abc.Sequence[accordant_agents.agents.Agent], rules: collections.abc.Mapping[str, collections.abc.Sequence[collections.abc.Callable[[collections.abc.Mapping[str, typing.Any]], collections.abc.Sequence[accordant_agents.conflicts.Conflict]]]], *, mode: accordant_agents.coordinator.Mode | str = <Mode.TARGETED: 'targeted'>, max_rounds: int = 3, escape_threshold: int = 3, event_hook: collections.abc.Callable[[str, collections.abc.Mapping[str, typing.Any]], None] | None = None, bus: accordant_agents.events.EventBus | None = None, hybrid: accordant_agents.hybrid.HybridDetector | None = None) -> None
+class Coordinator(agents: Sequence[accordant_agents.agents.Agent], rules: Mapping[str, Sequence[Callable[[Mapping[str, Any]], Sequence[accordant_agents.conflicts.Conflict]]]], *, mode: accordant_agents.coordinator.Mode | str = <Mode.TARGETED: 'targeted'>, max_rounds: int = 3, escape_threshold: int = 3, event_hook: Callable[[str, Mapping[str, Any]], None] | None = None, bus: accordant_agents.events.EventBus | None = None, hybrid: accordant_agents.hybrid.HybridDetector | None = None) -> None
 ```
 
 #### `Coordinator.bus` (property)
@@ -125,7 +125,7 @@ class Coordinator(agents: collections.abc.Sequence[accordant_agents.agents.Agent
 
 Name of the single agent that owns ``constraint_type``.
 
-#### `Coordinator.run(self, initial_state: collections.abc.Mapping[str, typing.Any], *, run_id: str | None = None) -> accordant_agents.coordinator.RunResult`
+#### `Coordinator.run(self, initial_state: Mapping[str, Any], *, run_id: str | None = None) -> accordant_agents.coordinator.RunResult`
 
 Run the coordination loop from ``initial_state`` and return the outcome.
 
@@ -138,7 +138,7 @@ Defined in `accordant_agents.cost`.
 Totals overall, per agent, per model, and per (agent, model) pair.
 
 ```python
-class CostSummary(currency: str | None, total: accordant_agents.cost.Totals, by_agent: collections.abc.Mapping[str, accordant_agents.cost.Totals] = <factory>, by_model: collections.abc.Mapping[str, accordant_agents.cost.Totals] = <factory>, by_agent_and_model: collections.abc.Mapping[tuple[str, str], accordant_agents.cost.Totals] = <factory>) -> None
+class CostSummary(currency: str | None, total: accordant_agents.cost.Totals, by_agent: Mapping[str, accordant_agents.cost.Totals] = <factory>, by_model: Mapping[str, accordant_agents.cost.Totals] = <factory>, by_agent_and_model: Mapping[tuple[str, str], accordant_agents.cost.Totals] = <factory>) -> None
 ```
 
 ### `CostTracker`
@@ -151,7 +151,7 @@ Records model calls and turns them into a :class:`CostSummary`.
 class CostTracker(prices: accordant_agents.cost.PriceTable | None = None) -> None
 ```
 
-#### `CostTracker.add_observer(self, observer: collections.abc.Callable[['UsageRecord', collections.abc.Sequence[accordant_agents.models.ChatMessage], accordant_agents.models.ModelResponse, float], None]) -> None`
+#### `CostTracker.add_observer(self, observer: Callable[['UsageRecord', Sequence[accordant_agents.models.ChatMessage], accordant_agents.models.ModelResponse, float], None]) -> None`
 
 Call ``observer`` after every call recorded through a tracked client.
 
@@ -165,7 +165,7 @@ Cost of ``usage`` under ``model``'s price, or ``None`` if unpriced.
 
 Record one call made by ``agent`` to ``model``.
 
-#### `CostTracker.record_call(self, agent: str, model: str, messages: collections.abc.Sequence[accordant_agents.models.ChatMessage], response: accordant_agents.models.ModelResponse, duration_s: float) -> None`
+#### `CostTracker.record_call(self, agent: str, model: str, messages: Sequence[accordant_agents.models.ChatMessage], response: accordant_agents.models.ModelResponse, duration_s: float) -> None`
 
 Record a completed call and notify observers.
 
@@ -221,7 +221,7 @@ With no ``sinks`` argument the bus uses :class:`JsonLogSink`. Passing
 ``sinks`` replaces that default entirely.
 
 ```python
-class EventBus(sinks: collections.abc.Sequence[accordant_agents.events.Sink] | None = None, *, capture_content: bool = False) -> None
+class EventBus(sinks: Sequence[accordant_agents.events.Sink] | None = None, *, capture_content: bool = False) -> None
 ```
 
 #### `EventBus.add_sink(self, sink: accordant_agents.events.Sink) -> None`
@@ -234,11 +234,7 @@ class EventBus(sinks: collections.abc.Sequence[accordant_agents.events.Sink] | N
 
 ### `EventHook`
 
-Defined in `collections.abc`.
-
-```python
-class EventHook()
-```
+Type alias or constant: `Callable[[str, Mapping[str, Any]], None]`.
 
 ### `EventKind`
 
@@ -247,7 +243,7 @@ Defined in `accordant_agents.events`.
 What happened. Values are stable and used as log and span names.
 
 ```python
-class EventKind(value, names=None, *, module=None, qualname=None, type=None, start=1)
+class EventKind
 ```
 
 ### `HybridDetector`
@@ -263,14 +259,14 @@ model's wording is published only as the event's ``output``, so the bus
 withholds it unless content capture is on.
 
 ```python
-class HybridDetector(client: accordant_agents.models.ModelClient, validators: collections.abc.Sequence[accordant_agents.hybrid.Validator], *, name: str = 'hybrid_detector', cost_tracker: accordant_agents.cost.CostTracker | None = None, system_prompt: str | None = None, prompt_builder: collections.abc.Callable[[collections.abc.Mapping[str, typing.Any]], str] = <function default_prompt>) -> None
+class HybridDetector(client: accordant_agents.models.ModelClient, validators: Sequence[accordant_agents.hybrid.Validator], *, name: str = 'hybrid_detector', cost_tracker: accordant_agents.cost.CostTracker | None = None, system_prompt: str | None = None, prompt_builder: Callable[[Mapping[str, Any]], str] = <function default_prompt>) -> None
 ```
 
 #### `HybridDetector.constraint_types` (property)
 
 Every constraint type some validator can confirm.
 
-#### `HybridDetector.detect(self, state: collections.abc.Mapping[str, typing.Any], *, run_id: str | None = None, round_num: int | None = None, bus: accordant_agents.events.EventBus | None = None) -> accordant_agents.hybrid.DetectionOutcome`
+#### `HybridDetector.detect(self, state: Mapping[str, Any], *, run_id: str | None = None, round_num: int | None = None, bus: accordant_agents.events.EventBus | None = None) -> accordant_agents.hybrid.DetectionOutcome`
 
 Ask the model for candidates and validate each one against ``state``.
 
@@ -336,7 +332,7 @@ class LifecycleTracker() -> None
 
 Summarise churn and convergence. Requires at least one observed round.
 
-#### `LifecycleTracker.observe(self, round_num: int, conflicts: collections.abc.Iterable[accordant_agents.conflicts.Conflict]) -> accordant_agents.lifecycle.LifecycleDelta`
+#### `LifecycleTracker.observe(self, round_num: int, conflicts: Iterable[accordant_agents.conflicts.Conflict]) -> accordant_agents.lifecycle.LifecycleDelta`
 
 Record the conflicts detected in ``round_num`` and classify their change.
 
@@ -375,7 +371,7 @@ Defined in `accordant_agents.agents`.
 A message delivered to an agent's inbox during a refinement round.
 
 ```python
-class Message(*, from_agent: str, to_agent: str, message_type: str, content: str = '', data: dict[str, typing.Any] = <factory>, round: typing.Annotated[int, Ge(ge=1)]) -> None
+class Message(*, from_agent: str, to_agent: str, message_type: str, content: str = '', data: dict[str, Any] = <factory>, round: Annotated[int, Ge(ge=1)]) -> None
 ```
 
 ### `MissingDependencyError`
@@ -398,7 +394,7 @@ Defined in `accordant_agents.coordinator`.
 How conflicts are delivered and which agents re-run.
 
 ```python
-class Mode(value, names=None, *, module=None, qualname=None, type=None, start=1)
+class Mode
 ```
 
 ### `ModelClient`
@@ -415,7 +411,7 @@ them when the underlying provider supports them.
 class ModelClient
 ```
 
-#### `ModelClient.complete(self, messages: collections.abc.Sequence[accordant_agents.models.ChatMessage], *, max_tokens: int | None = None, temperature: float | None = None) -> accordant_agents.models.ModelResponse`
+#### `ModelClient.complete(self, messages: Sequence[accordant_agents.models.ChatMessage], *, max_tokens: int | None = None, temperature: float | None = None) -> accordant_agents.models.ModelResponse`
 
 Return the model's reply to ``messages``.
 
@@ -434,7 +430,7 @@ names that are registered, so a typo in an agent's ``model`` attribute is
 reported where it happens.
 
 ```python
-class ModelRegistry(clients: collections.abc.Sequence[accordant_agents.models.ModelClient] = ()) -> None
+class ModelRegistry(clients: Sequence[accordant_agents.models.ModelClient] = ()) -> None
 ```
 
 #### `ModelRegistry.for_agent(self, agent: object) -> accordant_agents.models.ModelClient | None`
@@ -492,7 +488,7 @@ User-maintained prices keyed by model name.
 All prices in one table share a currency. The first price set fixes it.
 
 ```python
-class PriceTable(prices: collections.abc.Mapping[str, accordant_agents.cost.Price] | None = None) -> None
+class PriceTable(prices: Mapping[str, accordant_agents.cost.Price] | None = None) -> None
 ```
 
 #### `PriceTable.currency` (property)
@@ -517,11 +513,7 @@ class Rejected(reason: str) -> None
 
 ### `Rule`
 
-Defined in `collections.abc`.
-
-```python
-class Rule()
-```
+Type alias or constant: `Callable[[Mapping[str, Any]], Sequence[accordant_agents.conflicts.Conflict]]`.
 
 ### `RuleBackedValidator`
 
@@ -533,12 +525,12 @@ The rules must be the same ones the coordinator runs. The confirmed conflict
 is the rule's own conflict, so its fingerprint matches the rule-detected one.
 
 ```python
-class RuleBackedValidator(rules: collections.abc.Mapping[str, collections.abc.Sequence[collections.abc.Callable[[collections.abc.Mapping[str, typing.Any]], collections.abc.Sequence[accordant_agents.conflicts.Conflict]]]]) -> None
+class RuleBackedValidator(rules: Mapping[str, Sequence[Callable[[Mapping[str, Any]], Sequence[accordant_agents.conflicts.Conflict]]]]) -> None
 ```
 
 #### `RuleBackedValidator.constraint_types` (property)
 
-#### `RuleBackedValidator.validate(self, candidate: accordant_agents.hybrid.CandidateConflict, state: collections.abc.Mapping[str, typing.Any]) -> accordant_agents.hybrid.Confirmed | accordant_agents.hybrid.Rejected`
+#### `RuleBackedValidator.validate(self, candidate: accordant_agents.hybrid.CandidateConflict, state: Mapping[str, Any]) -> accordant_agents.hybrid.Confirmed | accordant_agents.hybrid.Rejected`
 
 ### `RuleError`
 
@@ -557,7 +549,7 @@ Defined in `accordant_agents.coordinator`.
 Outcome of one coordinated run.
 
 ```python
-class RunResult(final_state: dict[str, typing.Any], rounds: int, lifecycle: accordant_agents.lifecycle.ConvergenceSummary, conflicts_per_round: tuple[tuple[accordant_agents.conflicts.Conflict, ...], ...], reruns_per_round: tuple[tuple[str, ...], ...]) -> None
+class RunResult(final_state: dict[str, Any], rounds: int, lifecycle: accordant_agents.lifecycle.ConvergenceSummary, conflicts_per_round: tuple[tuple[accordant_agents.conflicts.Conflict, ...], ...], reruns_per_round: tuple[tuple[str, ...], ...]) -> None
 ```
 
 ### `Sink`
@@ -576,7 +568,7 @@ Process one event.
 
 ### `Status`
 
-Type alias or constant: `typing.Literal['new', 'persisting', 'resolved', 'reopened']`.
+Type alias or constant: `Literal['new', 'persisting', 'resolved', 'reopened']`.
 
 ### `SumLimitValidator`
 
@@ -590,12 +582,12 @@ not a number, the candidate is rejected: the violation cannot be derived, so
 it is never confirmed on the model's word alone.
 
 ```python
-class SumLimitValidator(constraint_type: str, *, terms: collections.abc.Sequence[str], limit: str, agents: collections.abc.Sequence[str]) -> None
+class SumLimitValidator(constraint_type: str, *, terms: Sequence[str], limit: str, agents: Sequence[str]) -> None
 ```
 
 #### `SumLimitValidator.constraint_types` (property)
 
-#### `SumLimitValidator.validate(self, candidate: accordant_agents.hybrid.CandidateConflict, state: collections.abc.Mapping[str, typing.Any]) -> accordant_agents.hybrid.Confirmed | accordant_agents.hybrid.Rejected`
+#### `SumLimitValidator.validate(self, candidate: accordant_agents.hybrid.CandidateConflict, state: Mapping[str, Any]) -> accordant_agents.hybrid.Confirmed | accordant_agents.hybrid.Rejected`
 
 ### `TokenUsage`
 
@@ -604,7 +596,7 @@ Defined in `accordant_agents.models`.
 Tokens consumed by one completion call.
 
 ```python
-class TokenUsage(*, input_tokens: typing.Annotated[int, Ge(ge=0)] = 0, output_tokens: typing.Annotated[int, Ge(ge=0)] = 0) -> None
+class TokenUsage(*, input_tokens: Annotated[int, Ge(ge=0)] = 0, output_tokens: Annotated[int, Ge(ge=0)] = 0) -> None
 ```
 
 #### `TokenUsage.total_tokens` (property)
@@ -658,7 +650,7 @@ class Validator
 
 Constraint types this validator can confirm.
 
-#### `Validator.validate(self, candidate: accordant_agents.hybrid.CandidateConflict, state: collections.abc.Mapping[str, typing.Any]) -> accordant_agents.hybrid.Confirmed | accordant_agents.hybrid.Rejected`
+#### `Validator.validate(self, candidate: accordant_agents.hybrid.CandidateConflict, state: Mapping[str, Any]) -> accordant_agents.hybrid.Confirmed | accordant_agents.hybrid.Rejected`
 
 Return a :class:`Confirmed` conflict or a :class:`Rejected` reason.
 
@@ -674,7 +666,7 @@ Type alias or constant: `'0.1.0'`.
 
 Defined in `accordant_agents.hybrid`.
 
-#### `default_prompt(state: collections.abc.Mapping[str, typing.Any]) -> str`
+#### `default_prompt(state: Mapping[str, Any]) -> str`
 
 Render the state as JSON. Override this to send only the fields you choose.
 
@@ -732,7 +724,7 @@ that fails the schema makes the whole reply malformed.
 
 Defined in `accordant_agents.events`.
 
-#### `run_scope(run_id: str, round_num: int | None, agent: str | None) -> collections.abc.Iterator[accordant_agents.events.RunScope]`
+#### `run_scope(run_id: str, round_num: int | None, agent: str | None) -> Iterator[accordant_agents.events.RunScope]`
 
 Make ``run_id``, ``round_num`` and ``agent`` current for the enclosed code.
 
@@ -743,6 +735,6 @@ has its own context, so concurrent agents do not see each other's scope.
 
 Defined in `accordant_agents.hybrid`.
 
-#### `validators_for(candidate: accordant_agents.hybrid.CandidateConflict, validators: collections.abc.Iterable[accordant_agents.hybrid.Validator]) -> list[accordant_agents.hybrid.Validator]`
+#### `validators_for(candidate: accordant_agents.hybrid.CandidateConflict, validators: Iterable[accordant_agents.hybrid.Validator]) -> list[accordant_agents.hybrid.Validator]`
 
 Validators that can confirm the candidate's constraint type, in order.
