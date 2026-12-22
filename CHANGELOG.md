@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-22
+
+### Fixed
+
+- The `anthropic` extra is pinned below 1.0. Newer SDKs removed the `temperature`
+  parameter that the adapter sends, so calls failed after a fresh install.
+- The OpenAI and LangChain adapters are tested offline against the installed SDKs
+  through a local stub server, and the Anthropic request is checked against the SDK
+  signature.
+
 ### Added
 
 - Core coordination loop: `Agent` protocol, `Message` inbox type, `Conflict` model with

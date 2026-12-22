@@ -660,7 +660,7 @@ Type alias or constant: `accordant_agents.hybrid.Confirmed | accordant_agents.hy
 
 ### `__version__`
 
-Type alias or constant: `'0.1.0'`.
+Type alias or constant: `'0.1.1'`.
 
 ### `default_prompt`
 
