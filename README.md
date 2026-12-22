@@ -43,6 +43,47 @@ plus `pydantic`. Optional integrations are available as extras:
 | `otel`       | OpenTelemetry tracing hooks      |
 | `dev`        | pytest, ruff, and mypy           |
 
+## Quickstart
+
+From a checkout, run the toy scheduler. It uses three agents and two rules, with no
+model calls. Meetings sharing a room must not overlap, and each room must seat its
+attendees:
+
+```bash
+python -m examples.toy_scheduler
+```
+
+```text
+rounds: 2  converged: True
+design   room=blue   10.00-11.50 attendees=4
+review   room=green  11.00-12.00 attendees=8
+standup  room=blue    9.00-10.00 attendees=3
+```
+
+Round 1 finds one overlap and one capacity conflict. The calendar agent moves
+`design` to start when `standup` ends. The rooms agent moves `review` to the
+smallest room that seats it. Round 2 finds nothing and the run converges. The
+source is in `examples/toy_scheduler/scheduler.py`, and the agents and rules are
+short enough to read in one sitting.
+
+## Examples
+
+- `examples/toy_scheduler/`: the quickstart above.
+- `examples/travel/`: a travel planner rebuilt on the library. It is a Python
+  package with no network calls of its own. Intent parsing and the summary go through
+  the `ModelRegistry`, and the budget rule follows Voyager-TPF's guardrail arithmetic.
+  To plan a trip with a live model, install the `anthropic` extra, set
+  `ANTHROPIC_API_KEY` and `TRAVEL_MODEL` to a model name your account can use, and run:
+
+  ```bash
+  python -m examples.travel "Lisbon, 2000 USD, 5 days in May 2027"
+  ```
+
+  Inventory comes from `examples/travel/sample_inventory.json`, which is synthetic,
+  not Voyager-TPF data. Voyager-TPF's recorded fixtures are not included in this
+  repository. The parity test reads them from a directory you point it at, as
+  described under Development.
+
 ## Usage
 
 ```bash
@@ -170,11 +211,16 @@ tokens and cost, sum model cost from the `model_call` events or deduplicate by
 ```bash
 ruff check .
 ruff format --check .
-mypy --strict src
+mypy --strict src tests examples
 pytest --cov
 ```
 
 All four must pass before a change is merged. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+The travel parity test (`tests/examples/test_travel_parity.py`) is skipped unless
+`VOYAGER_TPF_FIXTURES` names a Voyager-TPF `fixtures/live_inventory` directory. Set it
+to run the test against your own checkout. No fixture data is shipped with this
+repository.
 
 ## Citing
 
