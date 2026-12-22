@@ -32,6 +32,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   root span per run with timed child spans. A failed run still reports `run_finished`
   with error status.
 
+- Hybrid detection: `HybridDetector` asks a model for candidate conflicts as strict JSON
+  and confirms each one with a deterministic validator (`RuleBackedValidator`,
+  `SumLimitValidator`, or your own `Validator`). Malformed output and unverifiable
+  candidates are rejected and never routed. Confirmed conflicts carry fingerprints that
+  match rule-detected ones. `Coordinator(hybrid=...)` merges them each round and requires
+  an owner for every hybrid constraint type. Detection emits `conflict_proposed`,
+  `conflict_confirmed` and `conflict_rejected` events with model, token and cost fields.
 - Repository scaffold: packaging metadata (hatchling, MIT), `src/accordant_agents`
   package with `py.typed`, the `accordant` console script with `--version`,
   smoke tests, CI on Python 3.10 to 3.13, citation metadata (`CITATION.cff`,

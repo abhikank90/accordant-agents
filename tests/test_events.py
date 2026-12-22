@@ -48,6 +48,9 @@ def test_event_kinds_cover_the_required_set() -> None:
         "lifecycle_change",
         "escape_hatch",
         "model_call",
+        "conflict_proposed",
+        "conflict_confirmed",
+        "conflict_rejected",
     }
 
 

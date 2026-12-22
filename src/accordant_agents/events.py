@@ -49,6 +49,9 @@ class EventKind(str, Enum):
     LIFECYCLE_CHANGE = "lifecycle_change"
     ESCAPE_HATCH = "escape_hatch"
     MODEL_CALL = "model_call"
+    CONFLICT_PROPOSED = "conflict_proposed"
+    CONFLICT_CONFIRMED = "conflict_confirmed"
+    CONFLICT_REJECTED = "conflict_rejected"
 
 
 class Event(BaseModel):

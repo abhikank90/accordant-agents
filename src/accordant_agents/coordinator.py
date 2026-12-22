@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from time import perf_counter
@@ -38,6 +38,7 @@ from accordant_agents.agents import Agent, Message
 from accordant_agents.conflicts import Conflict
 from accordant_agents.errors import CoordinationError, OwnershipError, RuleError
 from accordant_agents.events import Event, EventBus, EventKind, run_scope
+from accordant_agents.hybrid import HybridDetector
 from accordant_agents.lifecycle import ConvergenceSummary, LifecycleDelta, LifecycleTracker
 
 COORDINATOR_NAME = "coordinator"
@@ -84,6 +85,7 @@ class Coordinator:
         escape_threshold: int = DEFAULT_ESCAPE_THRESHOLD,
         event_hook: EventHook | None = None,
         bus: EventBus | None = None,
+        hybrid: HybridDetector | None = None,
     ) -> None:
         if max_rounds < 1:
             raise CoordinationError(f"max_rounds must be at least 1, got {max_rounds}")
@@ -91,7 +93,9 @@ class Coordinator:
             raise CoordinationError(f"escape_threshold must be at least 1, got {escape_threshold}")
         self._agents: tuple[Agent, ...] = tuple(agents)
         self._rules: dict[str, tuple[Rule, ...]] = {t: tuple(rs) for t, rs in rules.items()}
-        self._owners = _validate_registration(self._agents, self._rules)
+        self._hybrid = hybrid
+        hybrid_types = hybrid.constraint_types if hybrid is not None else frozenset()
+        self._owners = _validate_registration(self._agents, self._rules, hybrid_types)
         self._mode = Mode(mode)
         self._max_rounds = max_rounds
         self._escape_threshold = escape_threshold
@@ -141,7 +145,7 @@ class Coordinator:
             while True:
                 round_started = perf_counter()
                 state = await self._execute(state, selected, inboxes, round_num, rid)
-                conflicts = self._detect(state, round_num, rid)
+                conflicts = await self._detect(state, round_num, rid)
                 delta = tracker.observe(round_num, conflicts)
                 types.update({c.fingerprint: c.type for c in conflicts})
                 self._publish_lifecycle(rid, round_num, delta, types)
@@ -198,7 +202,7 @@ class Coordinator:
 
     # ── Internals ─────────────────────────────────────────────────────────────
 
-    def _detect(
+    async def _detect(
         self, state: Mapping[str, Any], round_num: int, run_id: str
     ) -> tuple[Conflict, ...]:
         snapshot = dict(state)
@@ -224,19 +228,39 @@ class Coordinator:
                     if conflict.fingerprint in found:
                         continue
                     found[conflict.fingerprint] = conflict
-                    self._publish(
-                        EventKind.CONFLICT_DETECTED,
-                        run_id,
-                        round=round_num,
-                        agent=self._owners[constraint_type],
-                        constraint_type=constraint_type,
-                        fingerprint=conflict.fingerprint,
-                        attributes={
-                            "agents": list(conflict.agents),
-                            "severity": conflict.severity,
-                        },
+                    self._publish_detected(run_id, round_num, conflict, "rule")
+        if self._hybrid is not None:
+            outcome = await self._hybrid.detect(
+                snapshot, run_id=run_id, round_num=round_num, bus=self._bus
+            )
+            for confirmed in outcome.confirmed:
+                conflict = confirmed.conflict
+                if conflict.type not in self._owners:
+                    raise CoordinationError(
+                        f"hybrid detector confirmed a conflict of unowned type {conflict.type!r}"
                     )
+                if conflict.fingerprint in found:
+                    continue
+                found[conflict.fingerprint] = conflict
+                self._publish_detected(run_id, round_num, conflict, "hybrid")
         return tuple(found.values())
+
+    def _publish_detected(
+        self, run_id: str, round_num: int, conflict: Conflict, source: str
+    ) -> None:
+        self._publish(
+            EventKind.CONFLICT_DETECTED,
+            run_id,
+            round=round_num,
+            agent=self._owners[conflict.type],
+            constraint_type=conflict.type,
+            fingerprint=conflict.fingerprint,
+            attributes={
+                "agents": list(conflict.agents),
+                "severity": conflict.severity,
+                "source": source,
+            },
+        )
 
     def _plan_round(self, conflicts: Sequence[Conflict], round_num: int, run_id: str) -> _Plan:
         if self._mode is Mode.BROADCAST:
@@ -410,7 +434,9 @@ class _Plan:
 
 
 def _validate_registration(
-    agents: Sequence[Agent], rules: Mapping[str, Sequence[Rule]]
+    agents: Sequence[Agent],
+    rules: Mapping[str, Sequence[Rule]],
+    extra_types: Iterable[str] = (),
 ) -> dict[str, str]:
     names: set[str] = set()
     claims: dict[str, list[str]] = {}
@@ -431,7 +457,7 @@ def _validate_registration(
             )
 
     owners_by_type: dict[str, str] = {}
-    for constraint_type in rules:
+    for constraint_type in [*rules, *extra_types]:
         owners = claims.get(constraint_type, [])
         if not owners:
             raise OwnershipError(f"constraint type {constraint_type!r} has no owner")
