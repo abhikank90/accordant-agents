@@ -449,6 +449,19 @@ Registered names, sorted.
 
 Register ``client`` under ``name`` (default: ``client.name``).
 
+### `ModelReplyError`
+
+Defined in `accordant_agents.errors`.
+
+A model returned no usable text.
+
+``reason`` is ``"truncated"`` when the reply was cut off at the token limit, and
+``"empty"`` when it contained no text. ``model`` names the model that replied.
+
+```python
+class ModelReplyError(model: str, reason: str) -> None
+```
+
 ### `ModelResponse`
 
 Defined in `accordant_agents.models`.
@@ -660,7 +673,7 @@ Type alias or constant: `accordant_agents.hybrid.Confirmed | accordant_agents.hy
 
 ### `__version__`
 
-Type alias or constant: `'0.1.1'`.
+Type alias or constant: `'0.1.2'`.
 
 ### `default_prompt`
 

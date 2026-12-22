@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from accordant_agents._optional import load_provider
-from accordant_agents.models import ChatMessage, ModelResponse, TokenUsage
+from accordant_agents.models import ChatMessage, ModelResponse, TokenUsage, ensure_usable_reply
 
 
 class OpenAIClient:
@@ -64,7 +64,9 @@ class OpenAIClient:
             kwargs["temperature"] = temperature
 
         raw = await self._client.chat.completions.create(**kwargs)
-        text = raw.choices[0].message.content or ""
+        choice = raw.choices[0]
+        text = choice.message.content or ""
+        ensure_usable_reply(self._model, text, getattr(choice, "finish_reason", None))
         usage = raw.usage
         tokens = TokenUsage(
             input_tokens=int(getattr(usage, "prompt_tokens", 0) or 0) if usage else 0,

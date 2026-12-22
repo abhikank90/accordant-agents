@@ -17,7 +17,9 @@ REPLY_TEXT = "stub reply"
 class OpenAIStub:
     """Context manager that serves ``/v1/chat/completions`` on a free local port."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, content: str | None = REPLY_TEXT, finish_reason: str = "stop") -> None:
+        self.content = content
+        self.finish_reason = finish_reason
         self.requests: list[dict[str, Any]] = []
         self._server = HTTPServer(("127.0.0.1", 0), self._handler())
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
@@ -36,6 +38,8 @@ class OpenAIStub:
 
     def _handler(self) -> type[BaseHTTPRequestHandler]:
         requests = self.requests
+        content = self.content
+        finish_reason = self.finish_reason
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self) -> None:
@@ -50,8 +54,8 @@ class OpenAIStub:
                         "choices": [
                             {
                                 "index": 0,
-                                "message": {"role": "assistant", "content": REPLY_TEXT},
-                                "finish_reason": "stop",
+                                "message": {"role": "assistant", "content": content},
+                                "finish_reason": finish_reason,
                             }
                         ],
                         "usage": {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5},

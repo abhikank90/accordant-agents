@@ -22,6 +22,7 @@ from accordant_agents.errors import (
     CoordinationError,
     DuplicateModelError,
     MissingDependencyError,
+    ModelReplyError,
     OwnershipError,
     RuleError,
     UnknownModelError,
@@ -66,7 +67,7 @@ from accordant_agents.models import (
     TokenUsage,
 )
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 __all__ = [
     "COORDINATOR_NAME",
@@ -98,6 +99,7 @@ __all__ = [
     "Mode",
     "ModelClient",
     "ModelRegistry",
+    "ModelReplyError",
     "ModelResponse",
     "OwnershipError",
     "Price",

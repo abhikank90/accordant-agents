@@ -18,7 +18,7 @@ from typing import Literal, Protocol, runtime_checkable
 from pydantic import BaseModel, ConfigDict, Field
 
 from accordant_agents.agents import model_name
-from accordant_agents.errors import DuplicateModelError, UnknownModelError
+from accordant_agents.errors import DuplicateModelError, ModelReplyError, UnknownModelError
 
 
 class ChatMessage(BaseModel):
@@ -51,6 +51,22 @@ class ModelResponse(BaseModel):
     text: str
     usage: TokenUsage = Field(default_factory=TokenUsage)
     model: str
+
+
+_TRUNCATION_REASONS = frozenset({"length", "max_tokens"})
+
+
+def ensure_usable_reply(model: str, text: str, stop_reason: str | None) -> None:
+    """Raise :class:`ModelReplyError` when a reply is cut off or contains no text.
+
+    Adapters call this before they return, so an empty or truncated reply cannot reach a
+    rule as if it were a finished answer. ``stop_reason`` is the provider's own finish
+    reason, such as ``"length"`` (OpenAI-style) or ``"max_tokens"`` (Anthropic-style).
+    """
+    if stop_reason in _TRUNCATION_REASONS:
+        raise ModelReplyError(model, "truncated")
+    if not text.strip():
+        raise ModelReplyError(model, "empty")
 
 
 @runtime_checkable
