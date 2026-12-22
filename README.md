@@ -37,18 +37,17 @@ Four examples are provided below: incident response, video production, travel an
 
 ## Install
 
-Clone the repository and install it into a virtual environment. You need Python 3.10 or
-newer:
+Install the library from PyPI with Python 3.10 or newer:
 
 ```bash
-git clone https://github.com/abhikank90/accordant-agents.git
-cd accordant-agents
-python -m venv .venv
-. .venv/bin/activate
-pip install -e ".[dev]"
+pip install accordant-agents
 ```
 
-Optional extras add model providers and tracing. Install only the ones you use:
+Optional extras add model providers and tracing. Install the ones they need, for example:
+
+```bash
+pip install "accordant-agents[anthropic]"
+```
 
 | Extra        | What it adds                     |
 | ------------ | -------------------------------- |
@@ -58,13 +57,24 @@ Optional extras add model providers and tracing. Install only the ones you use:
 | `otel`       | OpenTelemetry tracing sink       |
 | `dev`        | pytest, ruff, mypy and coverage  |
 
-A few details. The version is 0.1.0 and the project is pre-release, so the API may change
-before 1.0. It isn't on PyPI yet, which is why you install from a checkout. The core needs
-only the standard library and pydantic. Nothing reads an API key unless you pass one in.
+The version is 0.1.0 and the project is pre-release, so the API may change before 1.0. The
+core needs only the standard library and pydantic. Nothing reads an API key unless users
+pass one in.
 
-For longer explanations, see [concepts](docs/concepts.md),
-[observability](docs/observability.md), the [model map](docs/model-map.md) and the
-[API reference](docs/api.md).
+### Running the examples
+
+The examples live in the repository, not in the installed package. To run them, clone the
+repository and install it in editable mode from a virtual environment:
+
+```bash
+git clone https://github.com/abhikank90/accordant-agents.git
+cd accordant-agents
+python -m venv .venv
+. .venv/bin/activate
+pip install -e ".[dev]"
+```
+
+Then run the examples from the repository root, as shown in the Quickstart below.
 
 ## Usage
 
