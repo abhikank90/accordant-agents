@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import asyncio
 from decimal import Decimal
+from typing import Any
 
 import pytest
 
-from accordant_agents.cost import CostTracker, Price, PriceTable, Totals
-from accordant_agents.models import ChatMessage, TokenUsage
+from accordant_agents.cost import CostTracker, Price, PriceTable, Totals, UsageRecord
+from accordant_agents.models import ChatMessage, ModelResponse, TokenUsage
 from tests.fakes import FakeModel
 
 CHEAP = Price(input_per_million=Decimal("1"), output_per_million=Decimal("4"))
@@ -207,3 +208,32 @@ def test_tracked_clients_keep_separate_agent_attribution() -> None:
     assert set(summary.by_agent) == {"first", "second"}
     assert summary.by_agent["first"].calls == 1
     assert summary.by_agent["second"].calls == 1
+
+
+def test_observers_receive_each_tracked_call() -> None:
+    tracker = CostTracker(PriceTable({"fake": CHEAP}))
+    seen: list[tuple[str, str, str, float]] = []
+
+    def observer(
+        record: UsageRecord, messages: Any, response: ModelResponse, duration: float
+    ) -> None:
+        seen.append((record.agent, record.model, response.text, duration))
+
+    tracker.add_observer(observer)
+    client = tracker.track("hotel", FakeModel("fake", reply="pong"))
+    asyncio.run(client.complete([ChatMessage(role="user", content="ping")]))
+
+    ((agent, model, text, duration),) = seen
+    assert (agent, model, text) == ("hotel", "fake", "pong")
+    assert duration >= 0.0
+    assert tracker.records[0].usage == TokenUsage(input_tokens=1, output_tokens=1)
+
+
+def test_record_call_records_and_notifies_without_a_client() -> None:
+    tracker = CostTracker()
+    calls: list[UsageRecord] = []
+    tracker.add_observer(lambda record, messages, response, duration: calls.append(record))
+    response = ModelResponse(text="x", usage=TokenUsage(input_tokens=2), model="m")
+    tracker.record_call("planner", "m", [], response, 0.25)
+    assert calls == [UsageRecord(agent="planner", model="m", usage=TokenUsage(input_tokens=2))]
+    assert tracker.summary().by_agent["planner"].input_tokens == 2
