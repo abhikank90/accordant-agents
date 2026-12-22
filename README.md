@@ -111,6 +111,60 @@ from accordant_agents.otel import OpenTelemetrySink
 bus = EventBus([OpenTelemetrySink(tracer)])
 ```
 
+## Hybrid detection
+
+An LLM can propose conflicts that no rule encodes, but it never decides what is a
+conflict. `HybridDetector` asks a model for candidate conflicts as JSON, then checks
+each one with a deterministic validator. Only validated conflicts reach the
+coordinator, and they are built from the state, so their fingerprints do not depend
+on the model's wording.
+
+```python
+from accordant_agents import (
+    Coordinator,
+    HybridDetector,
+    RuleBackedValidator,
+    SumLimitValidator,
+)
+
+detector = HybridDetector(
+    client,  # any ModelClient, for example AnthropicClient(...)
+    [
+        RuleBackedValidator({"location": [location_rule]}),
+        SumLimitValidator(
+            "budget_breach",
+            terms=["cost_a", "cost_b"],
+            limit="budget",
+            agents=["writer"],
+        ),
+    ],
+    cost_tracker=tracker,  # optional: records usage under the detector's name
+)
+
+# Every hybrid constraint type needs an owner, as rule types do.
+coordinator = Coordinator([planner, writer], rules, hybrid=detector)
+```
+
+Each candidate is `{"conflict_type", "agents", "hypothesis", "evidence",
+"suggested_rule", "confidence"}`. A reply that is not valid JSON, or that does not
+match that schema, is rejected whole, and the run continues without it. A candidate
+of a type with no validator is rejected. A validator that cannot derive the violation
+from the state rejects the candidate even when the model is confident. Validators
+that confirm a conflict of another type are ignored. `RuleBackedValidator` confirms
+only when one of its rules fires on the current state, and returns that rule's own
+conflict. `SumLimitValidator` confirms when the sum of the named state values exceeds
+a limit.
+
+Each round, after the rules run, confirmed conflicts merge into the round's
+conflicts. Duplicates are removed by fingerprint, and rule conflicts come first.
+Without `hybrid=`, the coordinator behaves exactly as before, and no model is called.
+
+The detector publishes `conflict_proposed`, `conflict_confirmed` and
+`conflict_rejected` events. Each carries the model, tokens and cost of its call, plus
+a `call_id` attribute. Because every candidate in one call repeats that call's
+tokens and cost, sum model cost from the `model_call` events or deduplicate by
+`call_id`. Proposal wording is withheld unless `capture_content=True`.
+
 ## Development
 
 ```bash
