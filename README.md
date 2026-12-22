@@ -165,6 +165,53 @@ a `call_id` attribute. Because every candidate in one call repeats that call's
 tokens and cost, sum model cost from the `model_call` events or deduplicate by
 `call_id`. Proposal wording is withheld unless `capture_content=True`.
 
+## Quickstart
+
+From a checkout, run the incident response example offline. It uses scripted model
+replies, so no API key is needed:
+
+```bash
+python -m examples.incident_response --offline
+```
+
+```text
+triage: {'severity': 'sev1', 'service': 'checkout', 'customer_facing': True}
+fix: {'action': 'rollback', 'service': 'checkout', 'rollout_percent': 0, 'summary': ...}
+status: {'message': ..., 'next_update_minutes': 30}
+rounds: 2  converged: True
+```
+
+Round 1 flags a deploy to a frozen service, a rollout wider than policy, and a
+status update that promises the next update later than the users were promised.
+The planner and the writer revise in round 2, and the run converges.
+
+## Examples
+
+Every agent in the examples below calls its model through a `ModelRegistry`. Their
+tests use fake model clients only.
+
+- `examples/incident_response/`: triage, a fix planner and a status writer. Rules
+  check the change freeze, the rollout width and the status timing.
+- `examples/video_production/`: a script, a shot list and a budget. Rules check
+  location fees against the allowance, shoot-day length, and shot lists that miss a
+  script change.
+- `examples/home_renovation/`: a design, a contractor scheduler and a cost agent.
+  Rules check building clearance, trade order (for example, tiler after plumber),
+  and the materials budget.
+- `examples/travel/`: a travel planner rebuilt on the library, with the Voyager-TPF
+  budget rule. Its intent and summary steps call models through the registry.
+
+Each example runs offline with `--offline`. A live run needs the `anthropic` extra,
+`ANTHROPIC_API_KEY`, and `EXAMPLE_MODEL` set to a model name your account can use:
+
+```bash
+EXAMPLE_MODEL=<your model> python -m examples.video_production
+```
+
+The travel example's inventory is synthetic (`examples/travel/sample_inventory.json`).
+Voyager-TPF's recorded fixtures are not included. The parity test reads them from a
+directory you point it at, as described under Development.
+
 ## Development
 
 ```bash
