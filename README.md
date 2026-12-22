@@ -12,7 +12,7 @@ The library emits events as logs for traceability of how agents and coordination
 
 Users can define as many agents as they want and each agent can use its own LLM. Models can come from Anthropic, OpenAI-compatible servers, Providers like OpenRouter, LangChain, or a client they write themselves.
 
-The four examples are shown below: incident response, video production, travel and home renovation, work offline and need no API key.
+Four examples are provided below: incident response, video production, travel and home renovation. They work offline and need no API key.
 
 ## How it works
 
